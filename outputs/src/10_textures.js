@@ -55,134 +55,63 @@ function blotches(x, w, h, n, colors, aMin, aMax, rMin, rMax) {
 /* ---------- 地面 / 墙体基础贴图 ---------- */
 function texAsphalt() {
   const S = 512, c = makeCanvas(S, S), x = c.getContext('2d');
-  x.fillStyle = '#3a3c40'; x.fillRect(0, 0, S, S);
-  blotches(x, S, S, 70, ['#2f3135', '#43454a', '#35373b', '#484a4f'], 0.12, 0.3, 20, 90);
-  // 沥青修补块
-  for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(22,23,26,0.28)'; const w = rr(80, 180), h = rr(50, 120); x.fillRect(rr(0, S - w), rr(0, S - h), w, h); }
-  // 轮迹（沿道路延伸方向）
-  for (const u of [0.3, 0.7]) {
-    const g = x.createLinearGradient(u * S - 40, 0, u * S + 40, 0);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.fillRect(u * S - 40, 0, 80, S);
-  }
-  for (let i = 0; i < 36; i++) { x.strokeStyle = 'rgba(18,18,20,0.4)'; x.lineWidth = rr(1, 2.2); x.beginPath(); let px = rr(0, S), py = rr(0, S); x.moveTo(px, py); for (let k = 0; k < 4; k++) { px += rr(-36, 36); py += rr(-36, 36); x.lineTo(px, py); } x.stroke(); }
-  x.globalAlpha = 0.5;
-  for (let i = 0; i < 900; i++) { x.fillStyle = pick(['#585b60', '#2c2e32', '#6a6d72', '#26282b']); x.fillRect(rr(0, S), rr(0, S), rr(1, 3), rr(1, 3)); }
-  x.globalAlpha = 1;
-  grain(c, 14);
+  if (!photoFill(x, 'asphalt', S, S, S, '#c9c9c9')) { x.fillStyle = '#3a3c40'; x.fillRect(0, 0, S, S); grain(c, 14); }
   return ctex(c);
 }
 
 function texPavement() {
-  // 中街步行街花岗岩铺装：一块贴图代表 8m x 8m（写实向：灰米色石材 + 水渍 + 缝隙阴影）
+  // 中街步行街铺装：Poly Haven 实拍石板（CC0），一块贴图代表 8m x 8m
   const S = 512, c = makeCanvas(S, S), x = c.getContext('2d');
-  x.fillStyle = '#4f4b45'; x.fillRect(0, 0, S, S);
-  const cols = 4, rows = 4, cs = S / cols;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const px = i * cs, py = j * cs;
-    const base = pick(['#8d8780', '#969089', '#837e77', '#9c968e', '#89837c']);
-    const g = x.createLinearGradient(px, py, px + cs, py + cs);
-    g.addColorStop(0, shadeColor(base, 1.07)); g.addColorStop(0.5, base); g.addColorStop(1, shadeColor(base, 0.86));
-    x.fillStyle = g; x.fillRect(px + 2, py + 2, cs - 4, cs - 4);
-    x.globalAlpha = 0.22;
-    for (let k = 0; k < 14; k++) { x.fillStyle = pick(['#6e6862', '#aaa49b', '#7d776f', '#b7b1a7']); x.fillRect(px + rr(4, cs - 12), py + rr(4, cs - 6), rr(3, 14), rr(2, 4)); }
-    x.globalAlpha = 0.10;
-    x.fillStyle = '#3a3632'; x.beginPath(); x.ellipse(px + rr(30, cs - 30), py + rr(30, cs - 30), rr(16, 42), rr(10, 26), rr(0, 3), 0, TAU); x.fill();
-    x.globalAlpha = 1;
-    x.strokeStyle = 'rgba(255,255,255,0.10)'; x.lineWidth = 2; x.strokeRect(px + 3, py + 3, cs - 6, cs - 6);
-    x.fillStyle = 'rgba(20,18,16,0.30)'; x.fillRect(px + 2, py + 2, cs - 4, 4); x.fillRect(px + 2, py + 2, 4, cs - 4);
-  }
-  grain(c, 8);
+  if (!photoFill(x, 'graniteTiles', S, S, S, '#d4cfc6')) { x.fillStyle = '#8d8780'; x.fillRect(0, 0, S, S); grain(c, 8); }
   return ctex(c);
 }
 
 function texSidewalk() {
   const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
-  x.fillStyle = '#6b655c'; x.fillRect(0, 0, S, S);
-  const bw = 32, bh = 16;
-  for (let j = 0; j < S / bh; j++) {
-    for (let i = -1; i < S / bw + 1; i++) {
-      const off = (j % 2) * bw / 2;
-      x.fillStyle = pick(['#8f8578', '#9a9084', '#857c70', '#a39a8d']);
-      x.fillRect(i * bw + off + 1, j * bh + 1, bw - 2, bh - 2);
-    }
-  }
-  grain(c, 10);
+  if (!photoFill(x, 'pavers', S, S, S, '#d2cdc4')) { x.fillStyle = '#8f8578'; x.fillRect(0, 0, S, S); grain(c, 9); }
   return ctex(c);
 }
 
 function texPalaceGround() {
   const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
-  x.fillStyle = '#3c3e42'; x.fillRect(0, 0, S, S);
-  const bw = 64, bh = 32;
-  for (let j = 0; j < S / bh; j++) {
-    for (let i = -1; i < S / bw + 1; i++) {
-      const off = (j % 2) * bw / 2;
-      x.fillStyle = pick(['#64676b', '#5b5e62', '#6e7176', '#606367']);
-      x.fillRect(i * bw + off + 2, j * bh + 2, bw - 4, bh - 4);
-    }
-  }
-  grain(c, 9);
+  if (!photoFill(x, 'palacePavers', S, S, S, '#9d9a94')) { x.fillStyle = '#5b5e62'; x.fillRect(0, 0, S, S); grain(c, 9); }
   return ctex(c);
 }
 
 function texPlasterRed() {
   const c = makeCanvas(256, 256), x = c.getContext('2d');
+  if (!photoStretch(x, 'plaster', 256, 256, '#b23a2e', 1)) { x.fillStyle = '#8e231c'; x.fillRect(0, 0, 256, 256); }
   const g = x.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#a5342a'); g.addColorStop(1, '#7e241d');
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,10,8,0.28)');
   x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-  blotches(x, 256, 256, 40, ['#8c2a22', '#b03c30', '#75201a'], 0.08, 0.2, 8, 40);
-  grain(c, 8);
   return ctex(c);
 }
 
 function texBrickGrey() {
   const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
-  x.fillStyle = '#474a4f'; x.fillRect(0, 0, S, S);
-  const bw = 64, bh = 20;
-  for (let j = 0; j < S / bh; j++) {
-    for (let i = -1; i < S / bw + 1; i++) {
-      const off = (j % 2) * bw / 2;
-      x.fillStyle = pick(['#747880', '#7d8189', '#6a6e76', '#858a92', '#70757d']);
-      x.fillRect(i * bw + off + 1.5, j * bh + 1.5, bw - 3, bh - 3);
-    }
-  }
-  grain(c, 10);
+  if (!photoFill(x, 'brickTan', S, S, S, '#7f8b98')) { x.fillStyle = '#74787f'; x.fillRect(0, 0, S, S); grain(c, 9); }
   return ctex(c);
 }
 
 function texRoofTile(kind) {
+  // Poly Haven 实拍灰瓦，再按品种染色（故宫黄琉璃 / 绿琉璃 / 青瓦）
   const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
-  const pal = {
-    yellow: ['#b9861a', '#e2b23c', '#ffe38a', '#7a5510'],
-    green: ['#1c5f45', '#2f8560', '#59b98d', '#0f3b2a'],
-    grey: ['#41464e', '#5d636d', '#8a919c', '#2b2f35'],
-  }[kind] || ['#777', '#999', '#bbb', '#444'];
-  x.fillStyle = pal[0]; x.fillRect(0, 0, S, S);
-  const rib = 32;
-  for (let i = 0; i < S / rib; i++) {
-    const px = i * rib;
-    const g = x.createLinearGradient(px, 0, px + rib, 0);
-    g.addColorStop(0, pal[3]); g.addColorStop(0.3, pal[1]); g.addColorStop(0.5, pal[2]); g.addColorStop(0.75, pal[1]); g.addColorStop(1, pal[3]);
-    x.fillStyle = g; x.fillRect(px, 0, rib, S);
-  }
-  // 横向瓦垄阴影
-  for (let j = 0; j < S / 32; j++) {
-    const py = j * 32;
-    const g = x.createLinearGradient(0, py, 0, py + 32);
-    g.addColorStop(0, 'rgba(0,0,0,0.42)'); g.addColorStop(0.25, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(255,255,255,0.10)');
-    x.fillStyle = g; x.fillRect(0, py, S, 32);
-  }
-  grain(c, 6);
+  const tints = { yellow: ['#ffcf4f', 'rgba(255,200,80,0.22)'], green: ['#2f9e6c', 'rgba(60,200,130,0.16)'], grey: ['#9aa1ab', 'rgba(160,170,185,0.10)'] };
+  const t = tints[kind] || tints.grey;
+  if (!photoFill(x, 'roofTiles', S, S, S, t[0])) { x.fillStyle = '#777'; x.fillRect(0, 0, S, S); }
+  photoScreen(x, S, S, t[1]);
+  grain(c, 5);
   return ctex(c);
 }
 
 /* 道路贴图：widthM 为路宽(米)，lanes 为该方向车道数(总车道 = lanes*2)，一段贴图长 12 米 */
 function texRoad(widthM, lanes) {
   const W = 256, H = 512, c = makeCanvas(W, H), x = c.getContext('2d');
-  x.fillStyle = '#37393e'; x.fillRect(0, 0, W, H);
-  blotches(x, W, H, 30, ['#2f3136', '#3f4147'], 0.1, 0.3, 10, 50);
-  grain(c, 10);
+  if (!photoFill(x, 'asphalt', W, H, 256, '#c8c8c8')) {
+    x.fillStyle = '#37393e'; x.fillRect(0, 0, W, H);
+    blotches(x, W, H, 30, ['#2f3136', '#3f4147'], 0.1, 0.3, 10, 50);
+    grain(c, 10);
+  }
   // 车道坐标换算
   const m2px = W / widthM;
   const lineW = Math.max(3, 0.16 * m2px);
@@ -451,7 +380,7 @@ function getFacadeUnique(style, variant, bays, floors) {
 }
 
 function buildFacadeUnique(style, variant, bays, floors) {
-  const pxf = clamp(Math.floor(768 / floors), 32, 84);   // 每层像素（高楼自动降采样省显存）
+  const pxf = clamp(Math.floor(900 / floors), 40, 128);   // 每层像素（逻辑 128；低楼 1:1 不再降采样，否则近看发糊）
   const sc = pxf / 128;
   const W = Math.max(64, Math.round(bays * pxf)), H = Math.max(64, Math.round(floors * pxf));
   const c = makeCanvas(W, H), e = makeCanvas(W, H);
@@ -477,7 +406,7 @@ function buildFacadeUnique(style, variant, bays, floors) {
       { wall: '#a89a83', wall2: '#87795f', frame: '#3a342c', trim: '#c2b59f' },
       { wall: '#c2bcae', wall2: '#a39c8c', frame: '#45423c', trim: '#d8d2c6' },
     ][variant % 4];
-    x.fillStyle = pal.wall; x.fillRect(0, 0, LW, LH);
+    if (!photoFill(x, (variant % 2 ? 'facadeTiles' : 'plaster'), LW, LH, 168, pal.wall, 0.92)) { x.fillStyle = pal.wall; x.fillRect(0, 0, LW, LH); }
     blotches(x, LW, LH, Math.round(LW * LH / 9000), [pal.wall2, pal.wall, '#8c8374'], 0.04, 0.12, 20, 80);
     x.fillStyle = 'rgba(0,0,0,0.07)';
     for (let yy = 0; yy < LH; yy += 20) x.fillRect(0, yy, LW, 1.5);
@@ -537,7 +466,7 @@ function buildFacadeUnique(style, variant, bays, floors) {
       { wall: '#bfa791', wall2: '#a28772', rail: '#54463c', winL: '#8aa2b2', winD: '#384c5c' },
       { wall: '#b4b5a1', wall2: '#979984', rail: '#464b42', winL: '#8099a0', winD: '#344c56' },
     ][variant % 4];
-    x.fillStyle = pal.wall; x.fillRect(0, 0, LW, LH);
+    if (!photoFill(x, 'plaster', LW, LH, 172, pal.wall, 0.92)) { x.fillStyle = pal.wall; x.fillRect(0, 0, LW, LH); }
     blotches(x, LW, LH, Math.round(LW * LH / 8000), [pal.wall2, pal.wall, '#8b8274'], 0.04, 0.12, 20, 70);
     for (let f = 0; f < floors; f++) {
       const y0 = fy(f);
@@ -582,6 +511,13 @@ function buildFacadeUnique(style, variant, bays, floors) {
           x.strokeStyle = '#7a7a74'; x.lineWidth = 2; x.beginPath(); x.moveTo(bx + 12, wy + wh - 8); x.lineTo(bx + bw - 12, wy + wh - 8); x.stroke();
           for (let k = 0; k < 3; k++) { x.fillStyle = pick(['#b34a4a', '#4a6c9c', '#d9d2c4', '#6b8a5a']); const cx = bx + 22 + k * 28 + rr(-4, 4); x.fillRect(cx, wy + wh - 8, rr(12, 18), rr(18, 30)); }
         }
+        // 防盗窗（铁栅栏）
+        if (rand() < 0.42) {
+          x.strokeStyle = 'rgba(214,218,220,0.85)'; x.lineWidth = 2.2;
+          x.strokeRect(bx + inset + 3, wy - 3, bw - inset * 2 - 6, wh + 26);
+          for (let k = 1; k < 7; k++) { const gx = bx + inset + 3 + k * (bw - inset * 2 - 6) / 7; x.beginPath(); x.moveTo(gx, wy - 3); x.lineTo(gx, wy + wh + 23); x.stroke(); }
+          x.beginPath(); x.moveTo(bx + inset + 3, wy + wh * 0.5 + 10); x.lineTo(bx + bw - inset - 3, wy + wh * 0.5 + 10); x.stroke();
+        }
         grime(bx + inset + 4, wy + wh + 42, bw - inset * 2 - 8, 14, 0.12);
         if (rand() < 0.34) litRect(bx + inset + 10, wy + 2, bw - inset * 2 - 20, wh - 2, pick(['#ffd896', '#ffe8c0', '#ffc978', '#e8f0ff']), rr(0.3, 0.7));
       }
@@ -591,14 +527,18 @@ function buildFacadeUnique(style, variant, bays, floors) {
   } else if (style === 'brickOld') {
     const pal = [
       { brick: ['#6a6e73', '#777b81', '#616569', '#81858b'], mortar: '#3f4246', frame: '#d6d0c1', arch: true },
-      { brick: ['#7d5142', '#8a5b4b', '#6f4739', '#94634f'], mortar: '#523a33', frame: '#d4c8b2', arch: false },
+      { brick: ['#a85d44', '#b56a4f', '#9a533c', '#bf785a', '#8f4e39'], mortar: '#73503f', frame: '#e2d9c6', arch: false },
       { brick: ['#85827a', '#928f86', '#78766f', '#9c988e'], mortar: '#55524d', frame: '#d8d2c5', arch: true },
     ][variant % 3];
-    x.fillStyle = pal.mortar; x.fillRect(0, 0, LW, LH);
-    const bwid = 40, bh = 15;
-    for (let j = 0; j < Math.ceil(LH / bh); j++) for (let i = -1; i < Math.ceil(LW / bwid) + 1; i++) {
-      const off = (j % 2) * bwid / 2;
-      x.fillStyle = pick(pal.brick); x.fillRect(i * bwid + off + 1, j * bh + 1, bwid - 2, bh - 2);
+    const bPhoto = ['brickTan', 'brickRed', 'brickMixed'][variant % 3];
+    const bTint = ['#93a1b0', '#efc9ad', '#c4beb2'][variant % 3];
+    if (!photoFill(x, bPhoto, LW, LH, 175, bTint, 0.92)) {
+      x.fillStyle = pal.mortar; x.fillRect(0, 0, LW, LH);
+      const bwid = 40, bh = 15;
+      for (let j = 0; j < Math.ceil(LH / bh); j++) for (let i = -1; i < Math.ceil(LW / bwid) + 1; i++) {
+        const off = (j % 2) * bwid / 2;
+        x.fillStyle = pick(pal.brick); x.fillRect(i * bwid + off + 1, j * bh + 1, bwid - 2, bh - 2);
+      }
     }
     blotches(x, LW, LH, Math.round(LW * LH / 10000), ['#2c2622', '#9a9082', '#4a3f36'], 0.03, 0.09, 30, 110);
     x.fillStyle = pal.frame; x.fillRect(0, 0, LW, 12); x.fillStyle = 'rgba(0,0,0,0.32)'; x.fillRect(0, 12, LW, 5);
@@ -707,7 +647,7 @@ function buildFacadeUnique(style, variant, bays, floors) {
       { wall: '#50555b', wall2: '#3a3e43', glass1: '#9db6c4', glass2: '#2c4152' },
       { wall: '#2f4d56', wall2: '#22383f', glass1: '#a4bcc4', glass2: '#2a4450' },
     ][variant % 4];
-    x.fillStyle = pal.wall; x.fillRect(0, 0, LW, LH);
+    if (!photoFill(x, 'concreteWall', LW, LH, 180, pal.wall, 0.95)) { x.fillStyle = pal.wall; x.fillRect(0, 0, LW, LH); }
     blotches(x, LW, LH, Math.round(LW * LH / 9000), ['#2c333a', '#6a7480', pal.wall2], 0.06, 0.16, 30, 90);
     x.fillStyle = 'rgba(0,0,0,0.22)';
     for (let yy = 0; yy < LH; yy += 42) x.fillRect(0, yy, LW, 1.6);
@@ -731,6 +671,21 @@ function buildFacadeUnique(style, variant, bays, floors) {
       }
     }
     grain(c, 5);
+  }
+  // 整体光影叠加：檐下阴影 / 底部返潮污渍 / 竖向雨水痕（增加照片感）
+  {
+    const gTop = x.createLinearGradient(0, 0, 0, 26);
+    gTop.addColorStop(0, 'rgba(0,0,0,0.30)'); gTop.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gTop; x.fillRect(0, 0, LW, 26);
+    const gBot = x.createLinearGradient(0, LH - 48, 0, LH);
+    gBot.addColorStop(0, 'rgba(30,26,22,0)'); gBot.addColorStop(1, 'rgba(30,26,22,0.26)');
+    x.fillStyle = gBot; x.fillRect(0, LH - 48, LW, 48);
+    for (let i = 0; i < Math.round(LW / 60); i++) {
+      const sx = rr(0, LW), sw = rr(6, 18), sy = rr(0, LH * 0.5), sl = rr(LH * 0.2, LH * 0.7);
+      const gs = x.createLinearGradient(0, sy, 0, sy + sl);
+      gs.addColorStop(0, 'rgba(20,18,16,0.10)'); gs.addColorStop(1, 'rgba(20,18,16,0)');
+      x.fillStyle = gs; x.fillRect(sx, sy, sw, sl);
+    }
   }
   const f = { map: ctex(c, { repeat: false }), emis: ctex(e, { repeat: false }) };
   return f;
@@ -842,50 +797,51 @@ const SIGN_PRESETS = {
   green:  { bg1: '#1f5d3e', bg2: '#103826', fg: '#f2e9bf', border: '#c9b062', glow: '#5fe08a' },
   purple: { bg1: '#3e2858', bg2: '#241536', fg: '#f2e6fa', border: '#b79ad0', glow: '#c07cff' },
   orange: { bg1: '#a34e10', bg2: '#6a3008', fg: '#fbf1dc', border: '#e0b46a', glow: '#ff9a3c' },
+  teal:   { bg1: '#0f6f78', bg2: '#084a52', fg: '#f2f7f7', border: '#8fd6dc', glow: '#4fd0e0' },
 };
 
-function signTexture(text, style, sub) {
-  const key = text + '|' + style + '|' + (sub || '');
+function signTexture(text, style, sub, fontKind) {
+  const key = text + '|' + style + '|' + (sub || '') + '|' + (fontKind || '');
   if (_signCache[key]) return _signCache[key];
-  const W = 1024, H = 256, c = makeCanvas(W, H), x = c.getContext('2d');
+  const W = 2048, H = 512, c = makeCanvas(W, H), x = c.getContext('2d');   // 2× 分辨率（招牌在场景里宽达 20m+，1024 会糊）
   const p = SIGN_PRESETS[style] || SIGN_PRESETS.red;
   const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, p.bg1); g.addColorStop(1, p.bg2);
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   // 招牌底板纹理（横向拉丝 + 四角暗角）
   x.globalAlpha = 0.06; x.fillStyle = '#000';
-  for (let yy = 0; yy < H; yy += 6) x.fillRect(0, yy, W, 1.5);
+  for (let yy = 0; yy < H; yy += 12) x.fillRect(0, yy, W, 3);
   x.globalAlpha = 1;
   const vg = x.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.30)');
   x.fillStyle = vg; x.fillRect(0, 0, W, H);
   // 边框
-  x.strokeStyle = p.border; x.lineWidth = 8; x.strokeRect(10, 10, W - 20, H - 20);
-  x.lineWidth = 2.5; x.globalAlpha = 0.8; x.strokeRect(26, 26, W - 52, H - 52); x.globalAlpha = 1;
+  x.strokeStyle = p.border; x.lineWidth = 16; x.strokeRect(20, 20, W - 40, H - 40);
+  x.lineWidth = 5; x.globalAlpha = 0.8; x.strokeRect(52, 52, W - 104, H - 104); x.globalAlpha = 1;
   // 文字自适应
-  let fs = sub ? 136 : 166;
-  const fam = style === 'gold' || style === 'black' ? FONT_KAI : FONT_SANS;
+  let fs = sub ? 272 : 332;
+  const fam = fontKind === 'sans' ? FONT_SANS : (style === 'gold' || style === 'black' ? FONT_KAI : FONT_SANS);
   x.font = '900 ' + fs + 'px ' + fam;
   const tw = x.measureText(text).width;
-  if (tw > W - 150) { fs = Math.floor(fs * (W - 150) / tw); x.font = '900 ' + fs + 'px ' + fam; }
+  if (tw > W - 300) { fs = Math.floor(fs * (W - 300) / tw); x.font = '900 ' + fs + 'px ' + fam; }
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  const ty = sub ? H / 2 - 26 : H / 2 + 4;
-  // 立体字：投影 → 主体渐变 → 外发光 → 细描边
-  x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillText(text, W / 2 + 5, ty + 7);
+  const ty = sub ? H / 2 - 52 : H / 2 + 8;
+  // 立体字：小投影 → 主体渐变（去掉原来的大外发光，避免字边发虚）→ 细描边
+  x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillText(text, W / 2 + 6, ty + 8);
   if (style === 'white') {
     x.fillStyle = p.fg; x.fillText(text, W / 2, ty);
   } else {
     const fg = x.createLinearGradient(0, ty - fs / 2, 0, ty + fs / 2);
     fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.36, p.fg); fg.addColorStop(1, shadeColor(p.fg, 0.72));
-    x.fillStyle = fg; x.shadowColor = p.glow; x.shadowBlur = 10;
+    x.fillStyle = fg; x.shadowColor = p.glow; x.shadowBlur = 3;
     x.fillText(text, W / 2, ty);
     x.shadowBlur = 0;
-    x.lineWidth = 2; x.strokeStyle = 'rgba(0,0,0,0.32)'; x.strokeText(text, W / 2, ty);
+    x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.35)'; x.strokeText(text, W / 2, ty);
   }
   if (sub) {
-    x.font = '600 44px ' + FONT_SANS;
+    x.font = '600 88px ' + FONT_SANS;
     x.fillStyle = p.fg; x.globalAlpha = 0.85;
-    x.fillText(sub, W / 2, H - 62);
+    x.fillText(sub, W / 2, H - 118);
     x.globalAlpha = 1;
   }
   const t = ctex(c, { repeat: false });
@@ -921,18 +877,18 @@ function vSignTexture(text, style) {
 function plaqueTexture(text) {
   const key = 'P|' + text;
   if (_signCache[key]) return _signCache[key];
-  const W = 640, H = 220, c = makeCanvas(W, H), x = c.getContext('2d');
+  const W = 1280, H = 440, c = makeCanvas(W, H), x = c.getContext('2d');   // 2× 分辨率
   const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#1d3a7a'); g.addColorStop(1, '#0f2148');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.strokeStyle = '#e8b93c'; x.lineWidth = 12; x.strokeRect(10, 10, W - 20, H - 20);
-  x.lineWidth = 3; x.strokeRect(28, 28, W - 56, H - 56);
-  let fs = 150; x.font = `900 ${fs}px ${FONT_KAI}`;
+  x.strokeStyle = '#e8b93c'; x.lineWidth = 24; x.strokeRect(20, 20, W - 40, H - 40);
+  x.lineWidth = 6; x.strokeRect(56, 56, W - 112, H - 112);
+  let fs = 300; x.font = `900 ${fs}px ${FONT_KAI}`;
   const tw = x.measureText(text).width;
-  if (tw > W - 110) { fs = Math.floor(fs * (W - 110) / tw); x.font = `900 ${fs}px ${FONT_KAI}`; }
+  if (tw > W - 220) { fs = Math.floor(fs * (W - 220) / tw); x.font = `900 ${fs}px ${FONT_KAI}`; }
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillStyle = '#ffd45a'; x.shadowColor = '#ff9d2e'; x.shadowBlur = 14;
-  x.fillText(text, W / 2, H / 2 + 6);
+  x.fillStyle = '#ffd45a'; x.shadowColor = '#ff9d2e'; x.shadowBlur = 12;
+  x.fillText(text, W / 2, H / 2 + 12);
   const t = ctex(c, { repeat: false });
   _signCache[key] = t;
   return t;
@@ -1019,13 +975,8 @@ function leafClusterTexture() {
 function leafClusterAlpha() { leafClusterTexture(); return _leafClusterAlphaTex; }
 function barkTexture() {
   const W = 128, H = 256, c = makeCanvas(W, H), x = c.getContext('2d');
+  if (photoStretch(x, 'bark', W, H, '#dcd8cf')) return ctex(c);
   x.fillStyle = '#6e6657'; x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 70; i++) {
-    x.fillStyle = pick(['#8c8672', '#5a5346', '#9a937c', '#7c7666', '#4d473c']);
-    x.globalAlpha = rr(0.4, 0.85);
-    x.beginPath(); x.ellipse(rr(0, W), rr(0, H), rr(8, 26), rr(12, 34), rr(-0.4, 0.4), 0, TAU); x.fill();
-  }
-  x.globalAlpha = 1;
   grain(c, 8);
   return ctex(c);
 }
@@ -1062,4 +1013,232 @@ function leafTexture() {
   x.globalAlpha = 1;
   _leafTex = ctex(c);
   return _leafTex;
+}
+
+/* ============================================================
+ *  真实商场专用贴图（对照实拍照片绘制）：大悦城 LOGO / 新玛特 LOGO 与幕墙 / 久光棋盘格与 LOGO / 皇城恒隆 LOGO / 中街红底匾额
+ * ============================================================ */
+let _joyLogoTex = null;
+function joyLogoTexture() {
+  if (_joyLogoTex) return _joyLogoTex;
+  const W = 1024, H = 384, c = makeCanvas(W, H), x = c.getContext('2d');
+  x.clearRect(0, 0, W, H);
+  const cx = 200, cy = H / 2;
+  const cols = ['#f5c518', '#f28c28', '#e63946', '#e85d9a', '#7b4fd6', '#2aa7e0', '#3fc47a', '#f5c518'];
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * TAU - 0.2;
+    x.save(); x.translate(cx + Math.cos(a) * 72, cy + Math.sin(a) * 72); x.rotate(a + 0.35);
+    x.fillStyle = cols[i];
+    x.beginPath(); x.moveTo(-20, 0); x.quadraticCurveTo(0, -74, 64, -46); x.quadraticCurveTo(28, -10, 0, 22); x.closePath(); x.fill();
+    x.restore();
+  }
+  x.fillStyle = '#ffffff'; x.beginPath(); x.arc(cx, cy, 22, 0, TAU); x.fill();
+  x.textBaseline = 'middle'; x.textAlign = 'left';
+  x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 12;
+  x.fillStyle = '#ffffff'; x.font = '900 150px ' + FONT_SANS;
+  x.fillText('大悦城', 360, cy - 32);
+  x.font = '800 62px ' + FONT_SANS; x.fillText('JOY CITY', 366, cy + 104);
+  _joyLogoTex = ctex(c, { repeat: false });
+  return _joyLogoTex;
+}
+
+let _nmLogoTex = null;
+function newMartLogoTexture() {
+  if (_nmLogoTex) return _nmLogoTex;
+  const W = 1024, H = 384, c = makeCanvas(W, H), x = c.getContext('2d');
+  x.clearRect(0, 0, W, H);
+  x.textBaseline = 'middle';
+  x.lineWidth = 24; x.lineCap = 'round';
+  const wav = ['#28a35a', '#e0447a', '#2a7fd0'];
+  for (let i = 0; i < 3; i++) {
+    x.strokeStyle = wav[i];
+    const y0 = 66 + i * 30;
+    x.beginPath(); x.moveTo(90, y0 + 16); x.quadraticCurveTo(170, y0 - 34, 250, y0); x.quadraticCurveTo(330, y0 + 34, 410, y0 - 10); x.quadraticCurveTo(470, y0 - 30, 530, y0 - 6); x.stroke();
+  }
+  x.fillStyle = '#2a7fd0'; x.font = '900 88px ' + FONT_SANS; x.textAlign = 'left';
+  x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 10;
+  x.fillText('NEW-MART', 570, 116);
+  const cols = ['#e23a6a', '#f0a020', '#28a35a'];
+  const txt = '新玛特'; let fx = 130;
+  x.font = '900 190px ' + FONT_SANS;
+  for (let i = 0; i < txt.length; i++) { x.fillStyle = cols[i % cols.length]; x.fillText(txt[i], fx, 268); fx += 250; }
+  _nmLogoTex = ctex(c, { repeat: false });
+  return _nmLogoTex;
+}
+
+let _nmWall = null;
+function newMartWallTexture() {   // 新玛特：白色铝板横带 + 蓝色玻璃横带
+  if (_nmWall) return _nmWall;
+  const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
+  const g0 = x.createLinearGradient(0, 0, 0, 84);
+  g0.addColorStop(0, '#eef0f1'); g0.addColorStop(0.5, '#d8dcde'); g0.addColorStop(1, '#bcc3c7');
+  x.fillStyle = g0; x.fillRect(0, 0, S, 84);
+  x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(0, 82, S, 4);
+  x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(0, 0, S, 3);
+  for (let b = 0; b < 4; b++) {
+    const bx = b * 64;
+    const g = x.createLinearGradient(0, 88, 0, 256);
+    g.addColorStop(0, '#84b6d8'); g.addColorStop(0.5, '#3d76a6'); g.addColorStop(1, '#234a70');
+    x.fillStyle = g; x.fillRect(bx + 2, 88, 60, 166);
+    x.fillStyle = 'rgba(255,255,255,0.16)'; x.beginPath(); x.moveTo(bx + 10, 88); x.lineTo(bx + 30, 88); x.lineTo(bx + 6, 254); x.lineTo(bx - 14, 254); x.fill();
+    if (rand() < 0.25) { x.fillStyle = 'rgba(230,240,250,0.3)'; x.fillRect(bx + 6, 92, 52, 30); }
+    x.fillStyle = '#c9ced2'; x.fillRect(bx, 88, 4, 168);
+  }
+  x.fillStyle = '#b9bec2'; x.fillRect(0, 252, S, 4);
+  _nmWall = ctex(c);
+  return _nmWall;
+}
+
+let _jgWall = null;
+function jiuguangWallTexture() {   // 久光：棕/米金菱形棋盘格立面
+  if (_jgWall) return _jgWall;
+  const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
+  x.fillStyle = '#46331f'; x.fillRect(0, 0, S, S);
+  const d = 64;
+  for (let j = -1; j <= S / d + 1; j++) for (let i = -1; i <= S / d + 1; i++) {
+    const px = i * d + (Math.abs(j) % 2 ? d / 2 : 0), py = j * d / 2;
+    const dark = ((i + j) % 2 + 2) % 2 === 0;
+    x.fillStyle = dark ? '#5e4530' : '#bb9766';
+    x.beginPath(); x.moveTo(px, py - d / 2); x.lineTo(px + d / 2, py); x.lineTo(px, py + d / 2); x.lineTo(px - d / 2, py); x.closePath(); x.fill();
+    x.fillStyle = 'rgba(255,255,255,0.12)'; x.beginPath(); x.moveTo(px, py - d / 2); x.lineTo(px + d / 2, py); x.lineTo(px + d / 2 - 6, py + 4); x.lineTo(px - 4, py - d / 2 + 8); x.closePath(); x.fill();
+  }
+  grain(c, 7);
+  _jgWall = ctex(c);
+  return _jgWall;
+}
+
+let _jgLogoTex = null;
+function jiuguangLogoTex() {
+  if (_jgLogoTex) return _jgLogoTex;
+  const W = 512, H = 256, c = makeCanvas(W, H), x = c.getContext('2d');
+  x.clearRect(0, 0, W, H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#ffffff'; x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 12;
+  x.font = '900 150px ' + FONT_KAI; x.fillText('久光', W / 2, H / 2 - 14);
+  x.font = '700 40px ' + FONT_SANS; x.fillText('JIU GUANG', W / 2, H - 32);
+  _jgLogoTex = ctex(c, { repeat: false });
+  return _jgLogoTex;
+}
+
+let _p66Tex = null;
+function palace66LogoTex() {
+  if (_p66Tex) return _p66Tex;
+  const W = 1024, H = 220, c = makeCanvas(W, H), x = c.getContext('2d');
+  x.clearRect(0, 0, W, H);
+  x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 12;
+  x.textAlign = 'left'; x.font = '900 118px ' + FONT_SANS; x.fillText('皇城恒隆广场', 16, 100);
+  x.font = 'italic 700 72px Georgia, serif'; x.fillText('Palace 66', 700, 172);
+  _p66Tex = ctex(c, { repeat: false });
+  return _p66Tex;
+}
+
+let _bronzeTex = null;
+function bronzeCheckerTexture() {   // 大悦城转角：金铜色菱格纹
+  if (_bronzeTex) return _bronzeTex;
+  const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
+  x.fillStyle = '#3d2c1a'; x.fillRect(0, 0, S, S);
+  const d = 48;
+  for (let j = -1; j <= S / d + 1; j++) for (let i = -1; i <= S / d + 1; i++) {
+    const px = i * d + (Math.abs(j) % 2 ? d / 2 : 0), py = j * d / 2;
+    const dark = ((i + j) % 2 + 2) % 2 === 0;
+    x.fillStyle = dark ? '#8a6a3a' : '#d9b272';
+    x.beginPath(); x.moveTo(px, py - d / 2); x.lineTo(px + d / 2, py); x.lineTo(px, py + d / 2); x.lineTo(px - d / 2, py); x.closePath(); x.fill();
+    x.fillStyle = 'rgba(255,255,255,0.16)'; x.beginPath(); x.arc(px - d * 0.1, py - d * 0.1, d * 0.14, 0, TAU); x.fill();
+  }
+  grain(c, 6);
+  _bronzeTex = ctex(c);
+  return _bronzeTex;
+}
+
+function plaqueRedTexture(text) {
+  const key = 'PR|' + text;
+  if (_signCache[key]) return _signCache[key];
+  const W = 640, H = 220, c = makeCanvas(W, H), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#b3221c'); g.addColorStop(1, '#7a120e');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#e8b93c'; x.lineWidth = 14; x.strokeRect(10, 10, W - 20, H - 20);
+  x.lineWidth = 3; x.strokeRect(30, 30, W - 60, H - 60);
+  let fs = 160; x.font = '900 ' + fs + 'px ' + FONT_KAI;
+  const tw = x.measureText(text).width;
+  if (tw > W - 110) { fs = Math.floor(fs * (W - 110) / tw); x.font = '900 ' + fs + 'px ' + FONT_KAI; }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#ffd45a'; x.shadowColor = '#ff9d2e'; x.shadowBlur = 14;
+  x.fillText(text, W / 2, H / 2 + 6);
+  const t = ctex(c, { repeat: false });
+  _signCache[key] = t;
+  return t;
+}
+
+/* ============================================================
+ *  沿街老字号专用贴图（对照百度实拍）：朱红中式格扇墙 / 大钟 / 地铁站牌
+ * ============================================================ */
+let _redCnWall = null;
+function redChineseWallTexture() {   // 朱红墙 + 墨绿金格中式窗 + 金线楼层带（老边饺子馆 / 天益堂 / 刘老根大舞台）
+  if (_redCnWall) return _redCnWall;
+  const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, S);
+  g.addColorStop(0, '#a12a21'); g.addColorStop(0.5, '#8f231c'); g.addColorStop(1, '#7b1a15');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  blotches(x, S, S, 20, ['#6f1611', '#b23a2a'], 0.06, 0.16, 10, 50);
+  x.fillStyle = '#d9a93a'; x.fillRect(0, 0, S, 10);
+  x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, 10, S, 5);
+  x.fillStyle = '#c99a34'; x.fillRect(0, S - 22, S, 4);
+  for (let b = 0; b < 2; b++) {
+    const bx = 16 + b * 128, wy = 44, ww = 96, wh = 150;
+    x.fillStyle = '#d9c8a8'; x.fillRect(bx - 4, wy - 4, ww + 8, wh + 8);
+    x.fillStyle = '#173a30'; x.fillRect(bx, wy, ww, wh);
+    const wg = x.createLinearGradient(0, wy, 0, wy + wh);
+    wg.addColorStop(0, 'rgba(255,214,150,0.38)'); wg.addColorStop(1, 'rgba(255,214,150,0.05)');
+    x.fillStyle = wg; x.fillRect(bx + 3, wy + 3, ww - 6, wh - 6);
+    x.fillStyle = '#c9a23e';
+    for (let k = 0; k <= 4; k++) x.fillRect(bx + k * ww / 4 - 1.5, wy, 3, wh);
+    for (let k = 0; k <= 6; k++) x.fillRect(bx, wy + k * wh / 6 - 1.5, ww, 3);
+    x.fillStyle = '#d9c8a8'; x.fillRect(bx - 10, wy + wh + 4, ww + 20, 6);
+  }
+  grain(c, 6);
+  _redCnWall = ctex(c);
+  return _redCnWall;
+}
+
+let _clockTex = null;
+function clockTexture() {   // 亨得利钟楼大钟
+  if (_clockTex) return _clockTex;
+  const S = 256, c = makeCanvas(S, S), x = c.getContext('2d');
+  x.clearRect(0, 0, S, S);
+  x.fillStyle = '#1c1d1f'; x.beginPath(); x.arc(128, 128, 124, 0, TAU); x.fill();
+  x.fillStyle = '#f2efe6'; x.beginPath(); x.arc(128, 128, 108, 0, TAU); x.fill();
+  x.strokeStyle = '#2a2a2a'; x.lineWidth = 5; x.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * TAU;
+    const r1 = i % 3 === 0 ? 78 : 88;
+    x.beginPath(); x.moveTo(128 + Math.cos(a) * r1, 128 + Math.sin(a) * r1); x.lineTo(128 + Math.cos(a) * 100, 128 + Math.sin(a) * 100); x.stroke();
+  }
+  x.lineWidth = 9; x.beginPath(); x.moveTo(128, 128); x.lineTo(128 + 46, 128 - 26); x.stroke();
+  x.lineWidth = 6; x.beginPath(); x.moveTo(128, 128); x.lineTo(128 - 14, 128 - 78); x.stroke();
+  x.fillStyle = '#2a2a2a'; x.beginPath(); x.arc(128, 128, 9, 0, TAU); x.fill();
+  _clockTex = ctex(c, { repeat: false });
+  return _clockTex;
+}
+
+let _subwayY = null, _subwayR = null;
+function subwayYellowTex() {   // 地铁站黄色「中街」站名灯箱
+  if (_subwayY) return _subwayY;
+  const W = 512, H = 160, c = makeCanvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#f2c81c'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#1a1a1a'; x.lineWidth = 8; x.strokeRect(6, 6, W - 12, H - 12);
+  x.fillStyle = '#1a1a1a'; x.textBaseline = 'middle';
+  x.font = '900 110px ' + FONT_SANS; x.textAlign = 'center'; x.fillText('中  街', W / 2 + 20, H / 2);
+  x.font = '800 30px ' + FONT_SANS; x.textAlign = 'left'; x.fillText('←', 22, H / 2);
+  _subwayY = ctex(c, { repeat: false });
+  return _subwayY;
+}
+function subwayRedTex() {   // 红色「沈阳地铁」顶带
+  if (_subwayR) return _subwayR;
+  const W = 512, H = 64, c = makeCanvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#c8201c'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '900 40px ' + FONT_SANS; x.fillText('沈阳地铁  SHENYANG METRO', W / 2, H / 2 + 2);
+  _subwayR = ctex(c, { repeat: false });
+  return _subwayR;
 }

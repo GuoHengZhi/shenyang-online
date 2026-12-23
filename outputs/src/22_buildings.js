@@ -1,9 +1,147 @@
+// 实景建筑共用局部坐标。正面朝 +Z，装饰按材质合并。
+function streetKit(name, x, z, yaw = 0) {
+  const g = new THREE.Group(), batches = new Map();
+  g.name = name; g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+  function mesh(geo, mat, x, y, z, angle = 0) {
+    const obj = new THREE.Mesh(geo, mat);
+    obj.position.set(x,y,z); obj.rotation.y = angle;
+    obj.castShadow = obj.receiveShadow = !mat.isMeshBasicMaterial;
+    g.add(obj); return obj;
+  }
+  function paint(color, glow = 0) {
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.46, emissive: color, emissiveIntensity: 0 });
+    if (glow) { mat.userData.emis = glow; nightMats.push(mat); }
+    return mat;
+  }
+  function box(mat,x,y,z,w,h,d) {
+    if (!batches.has(mat)) batches.set(mat, []);
+    batches.get(mat).push({x,y,z,w,h,d});
+  }
+  function finish() {
+    for (const [mat, parts] of batches) mesh(mergeBoxesToGeometry(parts),mat,0,0,0);
+  }
+  function photo(key, power = 0.48) {
+    const map = ctex(PHOTO_IMG[key], {repeat:false});
+    if (power < 0) return new THREE.MeshBasicMaterial({map, toneMapped:false});
+    const mat = emissiveSignMat(map); mat.userData.emis = power; mat.color.setScalar(.62);
+    mat.alphaTest = 0.45; return mat;
+  }
+  function panel(mat,x,y,z,w,h,angle = 0) {
+    return mesh(new THREE.PlaneGeometry(w,h),mat,x,y,z,angle);
+  }
+  return { g,mesh,paint,box,finish,photo,panel };
+}
+
+function build700CCStore() {
+  // 两排灯笼之间，沿街方向布置，南北两侧各留约十米通道。
+  const {box,mesh,paint,panel,photo,finish} = streetKit('700CC',65,0,-Math.PI/2);
+  const teal=paint(0x007978,0.32), mint=paint(0x7fc9bd,0.45), deep=paint(0x023334,0.15);
+  const logo=photo('tea',0.95), order=photo('order',0.8), band=photo('teaBand',0.8);
+  box(deep,0,3.6,-1,5.4,7.2,7);
+  function round(r,y,h,mat) {
+    mesh(new THREE.CylinderGeometry(r,r,h,48),mat,0,y,2.5);
+    box(mat,0,y,-1,2*r,h,7);
+  }
+  round(2.7,3.6,7.2,deep);
+  for(const [y,r,h,m] of [[3.05,3.05,.19,mint],[3.27,3.04,.32,teal],[3.5,3.05,.08,mint],[4.12,3,.07,mint],[7.28,3.18,.28,mint],[7.48,3.13,.14,teal],[7.61,3.2,.12,mint]]) round(r,y,h,m);
+  for(const side of [-1,1]) {
+    for(let i=0;i<43;i++) box(teal,side*2.73,3.63,-4.45+i*.163,.14,7.19,.065);
+    panel(order,side*2.84,1.5,-1,5.6,2.78,side*Math.PI/2);
+    panel(logo,side*2.85,5.66,-1,3.65,2.91,side*Math.PI/2);
+    panel(band,side*3.055,3.29,-1,6.9,.41,side*Math.PI/2);
+    for (let i=0;i<24;i++) box(mint,side*2.97,3.8,-4.4+i*.295,.045,.64,.045);
+  }
+  const ribs=[];
+  for(let i=0;i<=54;i++){
+    const a=Math.PI*(i/54-.5);
+    ribs.push({x:2.74*Math.sin(a),y:3.6,z:2.5+2.74*Math.cos(a),w:.072,h:7.2,d:.072});
+  }
+  mesh(mergeBoxesToGeometry(ribs),teal,0,0,0);
+  mesh(new THREE.CylinderGeometry(3.03,3.03,.51,42,1,true,-.96,1.92),band,0,3.86,2.5);
+  mesh(new THREE.CylinderGeometry(2.83,2.83,2.65,42,1,true,-.96,1.92),order,0,1.52,2.5);
+  panel(logo,0,5.58,-4.54,3.45,2.96,Math.PI);
+  panel(order,0,1.49,-4.54,4.97,2.82,Math.PI);
+  // 将实拍挥手人偶沿凸面投影，让侧视角也有纵深。
+  const relief=new THREE.PlaneGeometry(3.65,3.48,48,42), v=relief.attributes.position;
+  for(let i=0;i<v.count;i++) v.setZ(i,1.04*Math.sqrt(Math.max(0,1-(v.getX(i)/1.88)**2-(v.getY(i)/1.93)**2)));
+  relief.computeVertexNormals();
+  const wave=photo('wave',.67); wave.side=THREE.DoubleSide;
+  mesh(relief,wave,0,5.67,5.12);
+  finish();
+  addBoxCollider(66,0,7,5.55,7.7); addCircleCollider(62.5,0,2.79);
+  mapData.buildings.push({x:65,z:0,w:9.7,d:5.5,color:'#31babc',name:'700CC',major:true});
+}
+
+function buildDumplingHouse() {
+  const {box,paint,photo,panel,finish}=streetKit('老边饺子馆',26,14);
+  const stone=paint(0xd3cbb6), red=paint(0x971716,.2);
+  box(stone,5,12,15.5,10,24,31);
+  box(red,15,9.5,15.5,10,19,31);
+  panel(photo('dumplingSide',.44),-.02,14,15.5,30.95,20,-Math.PI/2);
+  panel(photo('dumplingSign',.61),5,14,-.06,9.94,20,Math.PI);
+  const lattice=photo('dumplingWall',.5); lattice.map.offset.y=.28; lattice.map.repeat.y=.72;
+  panel(lattice,15,11.5,-.08,10,15,Math.PI);
+  panel(shopfrontMaterial(1,2),10,2,-.05,20,4,Math.PI);
+  panel(shopfrontMaterial(1,2),-.05,2,15.5,31,4,-Math.PI/2);
+  box(red,5,24,15.5,10.65,.48,31.6);
+  box(red,15,19,15.5,10.5,.44,31.6);
+  for(const y of [3.95,4.34]) box(red,10,y,-.12,20,.2,.6);
+  for(const x of [0,10,19.9]) box(red,x,2,-.14,.35,4,.53);
+  panel(emissiveSignMat(plaqueTexture('老边饺子馆')),14.9,4.63,-.52,9.7,2.05,Math.PI);
+  finish(); addBoxCollider(36,29.5,20,31,24);
+  mapData.buildings.push({x:36,z:29.5,w:20,d:31,color:'#a34437',name:'老边饺子馆',major:true});
+}
+
+function buildIceShop() {
+  const {box,paint,photo,panel,finish}=streetKit('中街冰点',-31,-14);
+  box(paint(0x9b6c53),0,9.5,-15.5,18,19,31);
+  panel(photo('iceShop',.55),0,11.2,.05,18,15.6);
+  panel(shopfrontMaterial(1,2),0,1.72,.05,18,3.44);
+  const stone=paint(0xc9b58a);
+  for(const x of [-8.85,-2.54,4.12,8.85]) box(stone,x,1.73,.1,.5,3.46,.48);
+  for(const y of [3.48,18.98]) box(stone,0,y,.1,18,.25,.61);
+  finish(); addBoxCollider(-31,-29.5,18,31,19);
+  mapData.buildings.push({x:-31,z:-29.5,w:18,d:31,color:'#ac7859',name:'中街冰点',major:true});
+}
+
+function buildPinkStore() {
+  const {box,mesh,paint,panel,photo,finish,g:meshParent}=streetKit('MINISO LAND',56,14,Math.PI);
+  const pink=paint(0xd59387,.26), rose=paint(0xb66154,.25), tile=paint(0x793b39,.16);
+  box(pink,0,3,-15.5,20,6,31);
+  box(pink,0,16,-15.8,17.6,20,27);
+  panel(photo('pink',.56),0,16,-2.28,17.6,20);
+  const brand=photo('shop',.95);
+  for(const side of [-1,1]) {
+    panel(brand,side*10.02,4.32,-6,8,1.64,side*Math.PI/2);
+    for(const z of [-3,-7,-11,-15,-19,-23,-27]) box(rose,side*8.83,16,z,.31,20,.35);
+    for(const x of [3.84,8.59]) box(rose,x*side,12,-2.18,.24,12,.32);
+    box(rose,side*6.28,17.55,-2,5.1,.27,1.4);
+    panel(brand,side*6.28,18.05,-1.28,5.1,1.02);
+    box(rose,side*4.48,2.08,.1,.41,4.16,.46);
+    const roof=makeHipRoof(5.4,2.3,.9,.83,tile,{ridge:false});
+    roof.position.set(side*7.25,4.35,0); meshParent.add(roof);
+  }
+  for(const y of [5.62,6,25.65,26.1]) box(y===26.1?tile:rose,0,y,y<7?-15.4:-15.8,y<7?20:18.8,.32,y<7?31.6:28.9);
+  panel(shopfrontMaterial(2,2),0,1.89,.03,19.85,3.78);
+  panel(brand,0,4.5,.39,8.6,1.54);
+  panel(brand,0,25.71,-1.23,8.5,1.26);
+  for(const side of [-1,1]) {
+    const eave=mesh(new THREE.BoxGeometry(5.38,.33,1.6),tile,side*2.38,5.96,.3);
+    eave.rotation.z=-side*.43;
+  }
+  finish(); addBoxCollider(56,29.5,20,31,26);
+  mapData.buildings.push({x:56,z:29.5,w:20,d:31,color:'#e89a90',name:'MINISO LAND',major:true});
+}
+
 /* ============================================================
  *  沈阳 Online · 中街篇  —— 22 沿街商铺 / 商场 / 远景楼群
  *  商业楼 = 底层橱窗 + 上部立面（高楼退台）+ 装饰线条合并批次（勒脚/壁柱/雨棚/檐口/设备间）
  *           + 入口雨棚立柱 + 遮阳棚 + 屋顶招牌 / LED + 老字号坡屋顶与红灯笼
  * ============================================================ */
 const mapData = { buildings: [], landmarks: [] };
+const AC_UNITS = [];   // 立体空调外机 {x,y,z,ry}
+const PIPES = [];      // 立面落水管 {x,z,y0,y1}
+const TANKS = [];      // 住宅屋顶水箱 [x,y,z]
 
 function emissiveSignMat(tex) {
   const m = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, roughness: 0.5, metalness: 0.08 });
@@ -25,6 +163,15 @@ function awningMat(style) {
   const col = AWNING_COLORS[style] || '#b3211f';
   if (!_awningMats[col]) _awningMats[col] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 });
   return _awningMats[col];
+}
+
+function customTiledMat(tex, w, h, tileW, tileH, opt) {
+  opt = opt || {};
+  const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(Math.max(1, w / tileW), Math.max(1, h / tileH));
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: opt.roughness !== undefined ? opt.roughness : 0.5, metalness: opt.metalness !== undefined ? opt.metalness : 0.25, envMapIntensity: 0.6 });
+  nightMats.push(m);
+  return m;
 }
 
 function addBoxBatch(items, mat) {
@@ -83,7 +230,19 @@ function addCommercial(o) {
   const h1 = hasSetback ? Math.round((h * 0.68) / 3.9) * 3.9 : h;
   const upH1 = Math.max(1.2, h1 - groundH);
   const opt = { bayW: o.bayW, floorH: o.floorH };
-  const mX = facadeMaterial(style, variant, d, upH1, opt), mZ = facadeMaterial(style, variant, w, upH1, opt);
+  let mX, mZ;
+  if (o.customFacade === 'newmart') {
+    mX = customTiledMat(newMartWallTexture(), d, upH1, 15, 8, { roughness: 0.28, metalness: 0.35 });
+    mZ = customTiledMat(newMartWallTexture(), w, upH1, 15, 8, { roughness: 0.28, metalness: 0.35 });
+  } else if (o.customFacade === 'jiuguang') {
+    mX = customTiledMat(jiuguangWallTexture(), d, upH1, 8, 8, { roughness: 0.7, metalness: 0.12 });
+    mZ = customTiledMat(jiuguangWallTexture(), w, upH1, 8, 8, { roughness: 0.7, metalness: 0.12 });
+  } else if (o.customFacade === 'redcn') {
+    mX = customTiledMat(redChineseWallTexture(), d, upH1, 8, 4.4, { roughness: 0.6, metalness: 0.08 });
+    mZ = customTiledMat(redChineseWallTexture(), w, upH1, 8, 4.4, { roughness: 0.6, metalness: 0.08 });
+  } else {
+    mX = facadeMaterial(style, variant, d, upH1, opt); mZ = facadeMaterial(style, variant, w, upH1, opt);
+  }
   const uMesh = new THREE.Mesh(new THREE.BoxGeometry(w, upH1, d), [mX, mX, MAT.roofDark, MAT.roofDark, mZ, mZ]);
   uMesh.position.set(cx, groundH + upH1 / 2, cz); uMesh.castShadow = true; uMesh.receiveShadow = true; grp.add(uMesh);
   let topH = h1, topW = w, topD = d;
@@ -171,7 +330,7 @@ function addCommercial(o) {
 
   // ---- 老字号：加一坡青瓦/绿琉璃瓦屋檐 + 檐下彩画枋 + 红灯笼 ----
   if (style === 'brickOld' && !o.noEave) {
-    const tile = (variant % 3 === 1) ? MAT.roofGreen : MAT.roofGrey;
+    const tile = o.eaveTile === 'yellow' ? MAT.roofYellow : o.eaveTile === 'green' ? MAT.roofGreen : o.eaveTile === 'grey' ? MAT.roofGrey : ((variant % 3 === 1) ? MAT.roofGreen : MAT.roofGrey);
     const eave = makeHipRoof(w + 2.6, d + 2.6, 2.1, 0.82, tile, { ridgeMat: MAT.gold });
     eave.position.set(cx, h + 0.45, cz); scene.add(eave);
     const pb = P(0, 0.32), dmB = dims(faceLen + 2.0, 0.36);
@@ -187,23 +346,49 @@ function addCommercial(o) {
     }
   }
 
-  // ---- 招牌 ----
-  let signW = clamp(faceLen * 0.78, 5, 22), signH = signW / 4;
-  if (signH > upH1 * 0.45) { signH = upH1 * 0.45; signW = signH * 4; }
-  const sy = groundH + signH / 2 + 0.3;
-  const sx = cx + nx * (isZ ? 0 : (face === 'x+' ? w / 2 : -w / 2));
+  // ---- 招牌（真实商场用对照实拍绘制的 LOGO）----
+  let signW, signH, signTex;
+  if (o.customFacade === 'newmart') { signTex = newMartLogoTexture(); signW = Math.min(faceLen * 0.45, 16); signH = signW * 0.375; }
+  else if (o.customFacade === 'jiuguang') { signTex = jiuguangLogoTex(); signW = 10; signH = 5; }
+  else if (o.signType === 'plaque') { signTex = plaqueTexture(o.plaqueText || o.name); signW = Math.min(faceLen * 0.5, 12); signH = signW * (220 / 640); }
+  else {
+    signTex = signTexture(o.name, o.signStyle || 'red', o.sub || '', o.signFont);
+    signW = clamp(faceLen * 0.78, 5, 22); signH = signW / 4;
+    if (signH > upH1 * 0.45) { signH = upH1 * 0.45; signW = signH * 4; }
+  }
+  let sy = groundH + signH / 2 + 0.3;
+  if (o.customFacade === 'newmart') sy = h - signH / 2 - 2.5;
+  if (o.customFacade === 'jiuguang') sy = h - signH / 2 - 3.0;
+  const sx = cx + (o.customFacade === 'newmart' ? -6 : 0) + nx * (isZ ? 0 : (face === 'x+' ? w / 2 : -w / 2));
   const sz = cz + nz * (isZ ? d / 2 : 0);
-  const signTex = signTexture(o.name, o.signStyle || 'red', o.sub || '');
-  const sMat = emissiveSignMat(signTex);
+  const sMat = emissiveSignMat(signTex); if (o.customFacade) sMat.userData.emis = 1.5;
+  // 新玛特：弧形转角玻璃幕墙
+  if (o.customFacade === 'newmart') {
+    const R2 = 6.5, dcx = x1 - R2, dcz = z1 - R2;
+    const dm = customTiledMat(newMartWallTexture(), R2 * Math.PI / 2, h, 15, 8, { roughness: 0.28, metalness: 0.35 });
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(R2, R2, h, 22, 1, true, 0, Math.PI / 2), dm);
+    drum.position.set(dcx, h / 2, dcz); drum.castShadow = true; drum.receiveShadow = true; scene.add(drum);
+  }
+  // 招牌挂在壁柱/竖肋之前（否则壁柱会把招牌文字遮掉一截）
+  const sOut = (o.style === 'glass' || o.style === 'modern') ? 0.66 : 0.46;
   const sMesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), sMat);
-  sMesh.position.set(sx + nx * 0.16, sy, sz + nz * 0.16); sMesh.rotation.y = rotY; grp.add(sMesh);
+  sMesh.position.set(sx + nx * sOut, sy, sz + nz * sOut); sMesh.rotation.y = rotY; grp.add(sMesh);
   const back = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.35, signH + 0.35, 0.25), MAT.plaqueBack);
-  back.position.set(sx + nx * 0.02, sy, sz + nz * 0.02); back.rotation.y = rotY; grp.add(back);
+  back.position.set(sx + nx * (sOut - 0.14), sy, sz + nz * (sOut - 0.14)); back.rotation.y = rotY; grp.add(back);
+  // 亨得利：楼顶大钟
+  if (o.clock) {
+    const cMat = emissiveSignMat(clockTexture()); cMat.userData.emis = 0.9;
+    const fx0 = cx + nx * (isZ ? 0 : (face === 'x+' ? w / 2 : -w / 2));
+    const ck = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), cMat);
+    ck.position.set(fx0 + nx * 0.24, h - 3.0, sz + nz * 0.24); ck.rotation.y = rotY; scene.add(ck);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.87, 0.14, 8, 28), MAT.metalDark);
+    rim.position.set(fx0 + nx * 0.12, h - 3.0, sz + nz * 0.12); rim.rotation.y = rotY; scene.add(rim);
+  }
 
   // 竖招
   if (o.vsign) {
     const vh = Math.min(9, upH1 * 0.75), vw = vh / 4;
-    const vTex = vSignTexture(o.name.replace(/·.*/, ''), o.signStyle || 'red');
+    const vTex = vSignTexture(o.name.replace(/·.*/, ''), o.vsignStyle || o.signStyle || 'red');
     const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vw, vh), emissiveSignMat(vTex));
     const ox = faceLen / 2 - vw / 2 - 0.7;
     const tX = Math.cos(rotY), tZ = -Math.sin(rotY);
@@ -220,6 +405,25 @@ function addCommercial(o) {
     const np = P(0, 0.16), ndm = dims(faceLen + 0.2, 0.14);
     const strip = new THREE.Mesh(new THREE.BoxGeometry(ndm[0], 0.16, ndm[1]), nm);
     strip.position.set(np.x, h1 - 0.48, np.z); scene.add(strip);
+  }
+
+  // ---- 立面立体附件：空调外机 / 落水管（位置收集起来，统一做实例化）----
+  if (style !== 'mall' && style !== 'glass') {
+    let sH2 = clamp(faceLen * 0.78, 5, 22) / 4; if (sH2 > upH1 * 0.45) sH2 = upH1 * 0.45;
+    const yMin = groundH + sH2 + 0.9, yMax = h1 - 1.0;
+    if (yMax - yMin > 1.0) {
+      const nAC = clamp(Math.round(faceLen / 7), 2, 6);
+      for (let i = 0; i < nAC; i++) {
+        const s = rr(-faceLen / 2 + 1.5, faceLen / 2 - 1.5);
+        const y = rr(yMin, yMax);
+        const p = P(s, 0.19);
+        AC_UNITS.push({ x: p.x, y, z: p.z, ry: rotY });
+      }
+    }
+    for (const sgn of [-1, 1]) {
+      const p = P(sgn * (faceLen / 2 - 0.9), 0.2);
+      PIPES.push({ x: p.x, z: p.z, y0: 0.25, y1: h1 - 0.4 });
+    }
   }
 
   // ---- 悬挑立招（刀旗式小招牌，双面有字）----
@@ -309,57 +513,137 @@ function addRawTower(cx, cz, w, d, h, style, variant, opt) {
     const eq = new THREE.Mesh(new THREE.BoxGeometry(w * 0.3, opt.roofBox, d * 0.32), MAT.roofDark);
     eq.position.set(cx, h + opt.roofBox / 2, cz); scene.add(eq);
   }
+  if (style === 'residential' && opt.parapet) {
+    TANKS.push([cx - w * 0.22, h + 1.25, cz + d * 0.14]);
+    TANKS.push([cx + w * 0.18, h + 1.25, cz - d * 0.12]);
+  }
   mapData.buildings.push({ x: cx, z: cz, w, d, color: STYLE_COLORS[style] || '#8a8f98', name: opt.name || '', major: !!opt.major });
+}
+
+/* ---------- 立面附件实例化：空调外机 / 落水管 / 屋顶水箱 ---------- */
+function buildStreetExtras() {
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler();
+  const p = new THREE.Vector3(), s = new THREE.Vector3();
+  // 空调外机
+  if (AC_UNITS.length) {
+    const n = AC_UNITS.length;
+    const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.96, 0.58, 0.36), new THREE.MeshStandardMaterial({ color: 0xbdbdb5, roughness: 0.6, metalness: 0.25 }), n);
+    const grill = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.035, 14), new THREE.MeshStandardMaterial({ color: 0x54565a, roughness: 0.6, metalness: 0.4 }), n);
+    for (let i = 0; i < n; i++) {
+      const a = AC_UNITS[i];
+      e.set(0, a.ry, 0); q.setFromEuler(e);
+      m4.compose(p.set(a.x, a.y, a.z), q, s.set(1, 1, 1)); body.setMatrixAt(i, m4);
+      const nx = Math.sin(a.ry), nz = Math.cos(a.ry);
+      q2.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+      q.multiply(q2);
+      m4.compose(p.set(a.x + nx * 0.2, a.y, a.z + nz * 0.2), q, s.set(1, 1, 1)); grill.setMatrixAt(i, m4);
+    }
+    body.castShadow = true; body.receiveShadow = true;
+    scene.add(body, grill);
+  }
+  // 落水管
+  if (PIPES.length) {
+    const pipes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 1, 8), new THREE.MeshStandardMaterial({ color: 0x4a4d50, roughness: 0.55, metalness: 0.45 }), PIPES.length);
+    for (let i = 0; i < PIPES.length; i++) {
+      const a = PIPES[i], len = a.y1 - a.y0;
+      m4.compose(p.set(a.x, (a.y0 + a.y1) / 2, a.z), q.identity(), s.set(1, len, 1)); pipes.setMatrixAt(i, m4);
+    }
+    pipes.castShadow = true; scene.add(pipes);
+  }
+  // 屋顶水箱
+  if (TANKS.length) {
+    const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.25, 1.25, 2.3, 16), new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.42, metalness: 0.55, envMapIntensity: 0.8 }), TANKS.length);
+    for (let i = 0; i < TANKS.length; i++) {
+      const a = TANKS[i]; m4.makeTranslation(a[0], a[1], a[2]); tanks.setMatrixAt(i, m4);
+    }
+    tanks.castShadow = true; scene.add(tanks);
+  }
 }
 
 /* ============================================================
  *  中街两侧商铺
  * ============================================================ */
 function buildShops() {
+  // key 对应 assets/hunyuan3d/<key>/ 的混元生3D模型；模型存在时整栋替换为 AI 生成建筑（否则用程序化立面）
   const N = [ // 北侧（面向 +z）
-    { x0: -302, x1: -252, name: '中街商业城', sub: 'SHENYANG COMMERCIAL CITY', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, led: true, major: true },
-    { x0: -252, x1: -214, name: '萃华金店', sub: '始创于1895年', h: 20, style: 'modern', variant: 1, signStyle: 'gold' },
-    { x0: -214, x1: -176, name: '沈阳春天百货', sub: 'SPRING DEPARTMENT STORE', h: 34, style: 'mall', variant: 0, signStyle: 'red', major: true },
-    { x0: -176, x1: -137, name: '大商新玛特', sub: 'NEW MART', h: 32, style: 'mall', variant: 1, signStyle: 'blue', billboard: { title: '大商新玛特', sub: '购物 · 餐饮 · 娱乐', c1: '#0d4ea8', c2: '#39a7f0' }, major: true },
-    { x0: -113, x1: -74, name: '天益堂药房', sub: '始创于1824年', h: 19, style: 'brickOld', variant: 2, signStyle: 'green' },
-    { x0: -74, x1: -40, name: '亨得利钟表', sub: 'HENGDELI', h: 22, style: 'office', variant: 2, signStyle: 'black' },
-    { x0: -40, x1: -2, name: '中街冰点城', sub: '中街1946 · 沈阳老味道', h: 17, style: 'modern', variant: 0, signStyle: 'red', vsign: true, major: true },
-    { x0: 26, x1: 68, name: '老边饺子馆', sub: '始创于1829年', h: 20, style: 'brickOld', variant: 1, signStyle: 'gold', major: true },
-    { x0: 68, x1: 100, name: '马家烧麦', sub: '清嘉庆年间', h: 18, style: 'brickOld', variant: 0, signStyle: 'red' },
-    { x0: 100, x1: 140, name: '荟华楼金店', sub: '', h: 24, style: 'modern', variant: 3, signStyle: 'gold' },
-    { x0: 140, x1: 180, name: '中和福茶庄', sub: '', h: 17, style: 'brickOld', variant: 2, signStyle: 'green' },
-    { x0: 180, x1: 222, name: '盛京百货', sub: '', h: 28, style: 'mall', variant: 2, signStyle: 'orange' },
-    { x0: 222, x1: 262, name: '玫瑰大酒店', sub: 'ROSE HOTEL', h: 32, style: 'office', variant: 0, signStyle: 'red', vsign: true },
-    { x0: 262, x1: 310, name: '胡魁章笔墨庄', sub: '', h: 16, style: 'brickOld', variant: 1, signStyle: 'black' },
+    { key: 'shangyecheng', x0: -302, x1: -252, name: '中街商业城', sub: 'SHENYANG COMMERCIAL CITY', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, led: true, major: true },
+    { key: 'cuihua', x0: -252, x1: -214, name: '萃华金店', sub: '', h: 20, style: 'brickOld', variant: 0, signStyle: 'gold', signType: 'plaque', plaqueText: '萃华金店', eaveTile: 'grey' },
+    { key: 'chuntian', x0: -214, x1: -176, name: '沈阳春天百货', sub: 'SPRING DEPARTMENT STORE', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, vsignStyle: 'red', led: true, major: true },
+    { x0: -176, x1: -137, name: '大商新玛特', sub: 'NEW MART', h: 32, groundH: 6.0, style: 'glass', variant: 0, signStyle: 'blue', customFacade: 'newmart', major: true },
+    { key: 'tianyitang', x0: -113, x1: -74, name: '天益堂药房', sub: '', h: 19, style: 'brickOld', variant: 1, customFacade: 'redcn', signStyle: 'gold', signType: 'plaque', plaqueText: '天益堂', eaveTile: 'yellow' },
+    { key: 'hengdeli', x0: -74, x1: -40, name: '亨得利钟表', sub: '钟表 · 眼镜', h: 22, style: 'brickOld', variant: 0, signStyle: 'gold', clock: true, eaveTile: 'grey' },
+    { key: 'gugong', x0: -22, x1: -2, name: '故宫文创', sub: '沈阳故宫', h: 15, style: 'brickOld', variant: 0, signStyle: 'red' },
+    { x0: 68, x1: 100, name: '马家烧麦', sub: '', h: 18, style: 'brickOld', variant: 0, signStyle: 'red', signType: 'plaque', plaqueText: '马家烧麦' },
+    { key: 'huihuilou', x0: 100, x1: 140, name: '荟华楼金店', sub: '', h: 24, style: 'modern', variant: 3, signStyle: 'gold' },
+    { key: 'zhonghefu', x0: 140, x1: 180, name: '中和福茶庄', sub: '', h: 17, style: 'brickOld', variant: 2, signStyle: 'gold', signType: 'plaque', plaqueText: '中和福' },
+    { key: 'shengjing', x0: 180, x1: 222, name: '盛京百货', sub: '', h: 28, style: 'mall', variant: 2, signStyle: 'orange' },
+    { key: 'rose', x0: 222, x1: 262, name: '玫瑰大酒店', sub: 'ROSE HOTEL', h: 58, style: 'residential', variant: 2, signStyle: 'red', vsign: true, major: true },
+    { key: 'hukuizhang', x0: 262, x1: 310, name: '胡魁章笔墨庄', sub: '', h: 16, style: 'brickOld', variant: 2, signStyle: 'black', signType: 'plaque', plaqueText: '胡魁章笔墨庄', eaveTile: 'grey' },
   ];
-  for (const s of N) addCommercial(Object.assign({ z0: -45, z1: -14, face: 'z+' }, s));
+  for (const s of N) {
+    if (typeof HY3D !== 'undefined' && s.key && HY3D[s.key] && typeof buildHunyuanBuilding === 'function' && buildHunyuanBuilding(s.key, s.x0, s.x1, -45, -14, 'z+')) continue;
+    if (s.name === '马家烧麦' && typeof HY3D !== 'undefined' && HY3D['shopfront'] && buildHunyuanShop()) continue;
+    addCommercial(Object.assign({ z0: -45, z1: -14, face: 'z+' }, s));
+  }
 
   const S = [ // 南侧（面向 -z）
-    { x0: -302, x1: -254, name: '沈阳饭店', sub: '', h: 26, style: 'office', variant: 2, signStyle: 'red', major: true },
-    { x0: -254, x1: -214, name: '老凤祥银楼', sub: '', h: 20, style: 'modern', variant: 2, signStyle: 'gold' },
-    { x0: -214, x1: -176, name: '鸡架大王', sub: '烤鸡架 · 烤冷面 · 老雪', h: 16, style: 'brickOld', variant: 1, signStyle: 'orange', major: true },
-    { x0: -176, x1: -137, name: '新华书店', sub: '', h: 24, style: 'office', variant: 1, signStyle: 'red' },
-    { x0: -113, x1: -72, name: '东北大药房', sub: '', h: 18, style: 'modern', variant: 0, signStyle: 'green' },
-    { x0: -72, x1: -38, name: '西塔大冷面', sub: '', h: 16, style: 'brickOld', variant: 2, signStyle: 'blue' },
-    { x0: -38, x1: -2, name: '刘老根大舞台', sub: '东北二人转', h: 22, style: 'brickOld', variant: 1, signStyle: 'red', vsign: true, major: true },
-    { x0: 26, x1: 66, name: '故宫文创', sub: '沈阳故宫', h: 15, style: 'brickOld', variant: 0, signStyle: 'red' },
-    { x0: 66, x1: 104, name: '老山记馅饼', sub: '', h: 17, style: 'brickOld', variant: 1, signStyle: 'gold' },
-    { x0: 104, x1: 142, name: '周大福珠宝', sub: 'CHOW TAI FOOK', h: 22, style: 'modern', variant: 3, signStyle: 'red' },
-    { x0: 142, x1: 182, name: '李连贵熏肉大饼', sub: '', h: 17, style: 'brickOld', variant: 2, signStyle: 'gold' },
-    { x0: 182, x1: 224, name: '中街大果旗舰店', sub: '', h: 16, style: 'modern', variant: 0, signStyle: 'white' },
-    { x0: 224, x1: 268, name: '久光百货', sub: 'JIU GUANG', h: 30, style: 'mall', variant: 3, signStyle: 'purple', vsign: true, major: true },
+    { key: 'shenyangfandian', x0: -302, x1: -254, name: '沈阳饭店', sub: '', h: 26, style: 'office', variant: 2, signStyle: 'red', major: true },
+    { key: 'laofengxiang', x0: -254, x1: -214, name: '老凤祥银楼', sub: '', h: 20, style: 'modern', variant: 1, signStyle: 'gold', vsign: true },
+    { key: 'jijia', x0: -214, x1: -176, name: '鸡架大王', sub: '烤鸡架 · 烤冷面 · 老雪', h: 16, style: 'brickOld', variant: 1, signStyle: 'orange', major: true },
+    { key: 'xinhua', x0: -176, x1: -137, name: '新华书店', sub: 'XINHUA BOOKSTORE', h: 24, style: 'mall', variant: 0, signStyle: 'red' },
+    { key: 'dongbei', x0: -113, x1: -72, name: '东北大药房', sub: '', h: 18, style: 'modern', variant: 0, signStyle: 'green' },
+    { key: 'lengmian', x0: -72, x1: -38, name: '西塔大冷面', sub: '', h: 18, style: 'modern', variant: 2, signStyle: 'red', vsign: true },
+    { key: 'liulaogen', x0: -38, x1: -2, name: '刘老根大舞台', sub: '东北二人转', h: 22, style: 'brickOld', variant: 1, customFacade: 'redcn', signStyle: 'gold', vsign: true, vsignStyle: 'gold', eaveTile: 'yellow', major: true },
+    { key: 'laoshanji', x0: 66, x1: 104, name: '老山记馅饼', sub: '', h: 17, style: 'brickOld', variant: 1, signStyle: 'gold' },
+    { key: 'zhoufd', x0: 104, x1: 142, name: '周大福珠宝', sub: 'CHOW TAI FOOK', h: 22, style: 'modern', variant: 3, signStyle: 'red' },
+    { key: 'liliegui', x0: 142, x1: 182, name: '李连贵熏肉大饼', sub: '', h: 17, style: 'brickOld', variant: 2, signStyle: 'gold' },
+    { key: 'daguo', x0: 182, x1: 224, name: '中街大果旗舰店', sub: '中街1946', h: 16, style: 'brickOld', variant: 1, signStyle: 'gold', signFont: 'sans', eaveTile: 'grey' },
+    { x0: 224, x1: 268, name: '久光百货', sub: 'JIU GUANG', h: 30, style: 'modern', variant: 1, signStyle: 'gold', customFacade: 'jiuguang', major: true },
     { x0: 268, x1: 310, name: '中街地铁站', sub: '地铁1号线', h: 13, style: 'glass', variant: 2, signStyle: 'blue', major: true },
   ];
-  for (const s of S) addCommercial(Object.assign({ z0: 14, z1: 45, face: 'z-' }, s));
+  for (const s of S) {
+    if (typeof HY3D !== 'undefined' && s.key && HY3D[s.key] && typeof buildHunyuanBuilding === 'function' && buildHunyuanBuilding(s.key, s.x0, s.x1, 14, 45, 'z-')) continue;
+    addCommercial(Object.assign({ z0: 14, z1: 45, face: 'z-' }, s));
+  }
+  // 刘老根大舞台临街侧墙的红色镂空字幕。
+  const theater=streetKit('刘老根大舞台侧幕',-1.92,29.5,Math.PI/2);
+  theater.panel(theater.photo('theater',.65),0,10,0,30,12);
+  const lacquer=theater.paint(0x91151c,.17);
+  for(const x of [-14.9,-7.5,0,7.5,14.9]) theater.box(lacquer,x,8,.14,.22,16,.32);
+  theater.finish();
+  buildIceShop();
+  buildDumplingHouse();
+  buildPinkStore();
+  build700CCStore();
+  buildSubwayEntrance();
+}
+
+/* ---------- 中街地铁站出入口（对照实拍：玻璃雨棚 + 黄色「中街」灯箱 + 红色「沈阳地铁」顶带） ---------- */
+function buildSubwayEntrance() {
+  const cx = 289, cz = 10.4;
+  if (typeof HY3D !== 'undefined' && HY3D['subway'] && typeof buildHunyuanSubway === 'function' && buildHunyuanSubway(cx, cz)) return;
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x9fc0d6, metalness: 0.5, roughness: 0.15, transparent: true, opacity: 0.5, envMapIntensity: 1.0 });
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.22, 3.6), MAT.metalDark); roof.position.set(cx, 3.05, cz); roof.castShadow = true; scene.add(roof);
+  for (const [px, pz] of [[-2.5, -1.6], [2.5, -1.6], [-2.5, 1.6], [2.5, 1.6]]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.0, 0.16), MAT.metalDark); post.position.set(cx + px, 1.5, cz + pz); scene.add(post);
+  }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.0, 0.1), glassM); back.position.set(cx, 1.5, cz + 1.6); scene.add(back);
+  for (const s of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.0, 3.2), glassM); side.position.set(cx + s * 2.5, 1.5, cz); scene.add(side); }
+  const redM = emissiveSignMat(subwayRedTex()); redM.userData.emis = 1.4;
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 0.62), redM); band.position.set(cx, 3.48, cz - 1.82); band.rotation.y = Math.PI; scene.add(band);
+  const yM = emissiveSignMat(subwayYellowTex()); yM.userData.emis = 1.6;
+  const yb = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.38), yM); yb.position.set(cx, 2.3, cz - 1.66); yb.rotation.y = Math.PI; scene.add(yb);
+  const hole = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.08, 2.6), new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.9 }));
+  hole.position.set(cx, 0.05, cz - 0.1); scene.add(hole);
+  addBoxCollider(cx, cz + 0.9, 5.4, 1.8, 3.4);
 }
 
 /* ============================================================
  *  北侧大型商场（北中街路以北）
  * ============================================================ */
 function buildMalls() {
-  // 恒隆广场：裙楼 + 圆柱形玻璃塔楼（带金属腰环与顶部皇冠）
-  addCommercial({ x0: -302, x1: -210, z0: -128, z1: -68, face: 'z+', name: '中街恒隆广场', sub: 'FORUM 66', h: 26, style: 'mall', variant: 3, signStyle: 'purple', vsign: true, major: true });
-  addRoundTower(-256, -104, 20, 86, 'glass', 2);
+  // 皇城恒隆广场：对照实拍——低层玻璃盒子 + 白色竖梃 + 大挑檐平屋顶 + 蓝色 LED（不是高楼！）
+  buildPalace66();
   addCommercial({ x0: -200, x1: -140, z0: -128, z1: -68, face: 'z+', name: '新世界百货', sub: 'NEW WORLD', h: 36, style: 'office', variant: 3, signStyle: 'red', major: true });
   makeLedScreen(-163, 33.5, -67.6, 15, 3.8, 0, ['新世界百货', '周年庆', '全场折扣', '沈阳中街']);
 
@@ -381,25 +665,40 @@ function buildMalls() {
   addCommercial({ x0: 26, x1: 112, z0: -128, z1: -68, face: 'z+', name: '茂业百货', sub: 'MAOYE', h: 38, style: 'glass', variant: 0, signStyle: 'blue', vsign: true, major: true });
   makeLedScreen(83, 35.5, -67.6, 14, 3.6, 0, ['茂业百货', '沈阳中街', '沈阳Online', '欢迎光临']);
 
-  // 大悦城
-  addCommercial({ x0: 112, x1: 310, z0: -128, z1: -68, face: 'z+', name: '沈阳大悦城', sub: 'JOY CITY', h: 42, style: 'mall', variant: 0, signStyle: 'red', vsign: true, led: true, billboard: { title: 'JOY CITY 大悦城', sub: '年轻 · 时尚 · 潮流', c1: '#d81e5b', c2: '#ff7eb3' }, major: true });
-  // 大悦城·弧形玻璃中庭（打破方正盒子感）
+  // 大悦城：对照实拍——深色蓝灰玻璃幕墙体量 + 彩色风车 LOGO + 蓝色大 LED 屏 + 转角金铜色菱格纹弧形楼
+  addCommercial({ x0: 112, x1: 310, z0: -128, z1: -68, face: 'z+', name: '沈阳大悦城', sub: 'JOY CITY', h: 42, style: 'glass', variant: 2, signStyle: 'red', major: true });
   {
-    const f = getFacade('glass', 0);
-    const rx = 6, ry = Math.max(1, Math.round(38 / 3.9 / 4));
-    const map = f.map.clone(); map.needsUpdate = true; map.repeat.set(rx, ry);
-    const emis = f.emis.clone(); emis.needsUpdate = true; emis.repeat.set(rx, ry);
-    const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: emis, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.2, metalness: 0.45, envMapIntensity: 1.0 });
-    nightMats.push(mat);
-    const rot = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 40, 28, 1, true), mat);
+    // 转角金铜色菱格纹弧形楼（对应实拍的铜色鱼鳞纹立面）
+    const R3 = 7.5, arc3 = R3 * Math.PI * 2;
+    const bMat = customTiledMat(bronzeCheckerTexture(), arc3, 40, 9, 9, { roughness: 0.45, metalness: 0.45 });
+    const rot = new THREE.Mesh(new THREE.CylinderGeometry(R3, R3, 40, 28, 1, true), bMat);
     rot.position.set(122, 20, -72.5); rot.castShadow = true; rot.receiveShadow = true; scene.add(rot);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(7.85, 7.85, 1.3, 28), MAT.metalDark); rim.position.set(122, 39.6, -72.5); scene.add(rim);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(R3 + 0.35, R3 + 0.35, 1.3, 28), MAT.metalDark); rim.position.set(122, 39.6, -72.5); scene.add(rim);
     addCircleCollider(122, -72.5, 8.0);
+    const {mesh,photo,panel,finish,box}=streetKit('大悦城折面',192,-66);
+    const tris=[];
+    for(let j=0;j<12;j++) for(let i=0;i<19;i++) {
+      const x=2*i-19,y=2*j+12;
+      if (x>17-j*.94 || x<-19+Math.max(0,j-6)*.95) continue;
+      const corners=[[x,y,0],[x+2,y,0],[x+2,y+2,0],[x,y+2,0]];
+      for(let k=0;k<4;k++) tris.push([...corners[k],...corners[(k+1)%4],x+.73,y+1.32,.86]);
+    }
+    const copper=new THREE.MeshStandardMaterial({color:0xac5651,metalness:.34,roughness:.46,side:THREE.DoubleSide});
+    mesh(buildGeometryFromTris(tris),copper,0,0,0);
+    panel(photo('joy',.38),21,25,.04,14,23);
+    panel(photo('uniq',.68),14,8,.04,26,7.7);
+    for(let i=-19;i<=29;i+=2) box(MAT.trimMetal,i,8,.13,.065,7.9,.15);
+    box(MAT.trimDark,4,11.94,-.9,49,.22,2.15);
+    finish();
+    // 大悦城彩色风车 LOGO（两处）+ 蓝色大 LED 屏
+    const lgMat = emissiveSignMat(joyLogoTexture()); lgMat.userData.emis = 1.5;
+    for (const [lx, ly, lw] of [[150, 37, 15], [272, 37, 15]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(lw, lw * 0.375), lgMat);
+      m.position.set(lx, ly, -67.55); scene.add(m);
+    }
+    makeLedScreen(242, 31, -67.4, 17, 7.6, 0, ['大悦城 JOY CITY', '沈阳中街欢迎您', '沈阳Online', '中街大果 · 老边饺子']);
+    makeLedScreen(286, 32, -67.4, 13, 6.2, 0, ['JOY CITY', '摩登吃货节', '沈阳大悦城', '一起摇摆']);
   }
-  makeLedScreen(250, 46.5, -70.2, 26, 6.5, 0, ['大悦城 JOY CITY', '沈阳中街欢迎您', '沈阳Online', '中街大果 · 老边饺子']);
-
-  // 中街恒隆广场侧面大屏
-  makeLedScreen(-256, 31.5, -67.6, 22, 5.5, 0, ['中街恒隆广场', 'FORUM 66', '沈阳中街', 'SHENYANG']);
 }
 
 /* ============================================================
@@ -430,4 +729,44 @@ function buildSouthBlocks() {
   // 西侧 / 东侧远景（西侧让出沈阳路—怀远门通道）
   for (const t of [[-442, -90, 40, 44, 58, 'residential', 0], [-448, 0, 42, 46, 74, 'glass', 3], [-444, 190, 42, 46, 66, 'residential', 2], [-446, 330, 42, 44, 60, 'office', 0], [-478, 90, 44, 46, 64, 'glass', 1]]) addRawTower(t[0], t[1], t[2], t[3], t[4], t[5], t[6], {});
   for (const t of [[366, -90, 40, 44, 64, 'office', 2], [368, 0, 42, 46, 80, 'glass', 1], [364, 90, 40, 44, 56, 'residential', 3], [368, 190, 42, 46, 70, 'residential', 1], [366, 330, 42, 44, 62, 'glass', 0]]) addRawTower(t[0], t[1], t[2], t[3], t[4], t[5], t[6], {});
+}
+
+/* ============================================================
+ *  皇城恒隆广场（对照实拍重建）：低层玻璃盒子 + 白色石材竖梃 + 大挑檐平屋顶 + 蓝色 LED 大屏 + 入口大雨棚
+ * ============================================================ */
+function buildPalace66() {
+  const x0 = -302, x1 = -210, z0 = -128, z1 = -68, h = 24;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+  // 玻璃幕墙体量
+  const mat = facadeMaterial('glass', 2, w, h, { floorH: 4.0, bayW: 6.0 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  body.position.set(cx, h / 2, cz); body.castShadow = true; body.receiveShadow = true; scene.add(body);
+  // 白色石材竖梃 / 大挑檐屋顶 / 入口雨棚 / 屋顶设备 —— 合并成一批
+  const silver = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.42, metalness: 0.35, envMapIntensity: 0.85 });
+  const items = [];
+  items.push({ x: cx, y: h + 0.85, z: cz, w: w + 8, h: 1.6, d: d + 7 });          // 大挑檐平屋顶
+  items.push({ x: cx, y: h + 0.05, z: z1 + 1.0, w: w + 6, h: 0.42, d: 2.4 });      // 悬挑檐口
+  for (let i = 0; i <= 6; i++) {                                                     // 正面白色竖梃
+    const px = x0 + 2 + i * (w - 4) / 6;
+    items.push({ x: px, y: h / 2 + 0.2, z: z1 + 0.32, w: 1.6, h: h + 0.4, d: 0.8 });
+  }
+  items.push({ x: x0 + 0.8, y: h / 2, z: z1 - 1, w: 1.8, h, d: 2.2 });             // 两端转角柱
+  items.push({ x: x1 - 0.8, y: h / 2, z: z1 - 1, w: 1.8, h, d: 2.2 });
+  items.push({ x: -256, y: 6.5, z: z1 + 3.4, w: 26, h: 0.55, d: 7.6 });             // 入口大雨棚
+  for (const px of [-266.5, -260.5, -251.5, -245.5]) items.push({ x: px, y: 3.2, z: z1 + 6.4, w: 0.55, h: 6.3, d: 0.55 });
+  for (const px of [-282, -236]) items.push({ x: px, y: h + 2.7, z: cz - 8, w: 14, h: 2.4, d: 10 });   // 屋顶设备
+  const batch = new THREE.Mesh(mergeBoxesToGeometry(items), silver);
+  batch.castShadow = true; batch.receiveShadow = true; scene.add(batch);
+  const steps = new THREE.Mesh(new THREE.BoxGeometry(28, 0.36, 3), MAT.stoneWhite);   // 入口台阶
+  steps.position.set(-256, 0.18, z1 + 8.2); steps.receiveShadow = true; scene.add(steps);
+  // 白色发光字招牌
+  const sMat = emissiveSignMat(palace66LogoTex()); sMat.userData.emis = 1.5;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(30, 6.45), sMat);
+  sign.position.set(-244, 20.6, z1 + 1.05); scene.add(sign);
+  const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(24, 5.16), sMat);
+  sign2.position.set(x1 + 0.15, 20.6, -102); sign2.rotation.y = Math.PI / 2; scene.add(sign2);
+  // 蓝色大 LED 屏（实拍里立面左侧的大屏）
+  makeLedScreen(-278.5, 16.5, z1 + 0.14, 12, 6.8, 0, ['Palace 66', '皇城恒隆广场', 'ZARA', '优衣库', '星巴克', '沈阳中街']);
+  addBoxCollider(cx, cz, w, d, h + 1);
+  mapData.buildings.push({ x: cx, z: cz, w, d, color: '#7fc4e8', name: '皇城恒隆广场', major: true });
 }

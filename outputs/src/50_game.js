@@ -6,7 +6,9 @@ const $ = (id) => document.getElementById(id);
 const ui = {};
 const input = { f: false, b: false, l: false, r: false, sprint: false, space: false, jumpEdge: false };
 let gameState = 'loading';   // loading | menu | playing | paused
-let camYaw = Math.PI / 2, camPitch = 0.24, camDist = 6.6, camDistCur = 6.6;
+const spawnPitch = -0.16;
+let framingScreen = true, spawnLift = 1.24;
+let camYaw = screenYaw, camPitch = spawnPitch, camDist = 6.6, camDistCur = 6.6;
 let lookYaw = 0, lookPitch = 0, mouseIdle = 9, dragging = false, lastMouse = { x: 0, y: 0 };
 let elapsed = 0, shake = 0, wasLocked = false;
 let beacon = null;
@@ -90,7 +92,7 @@ function addShake(v) { shake = Math.max(shake, v); }
  *  任务系统
  * ============================================================ */
 const missions = [
-  { title: '中街大果', desc: '沿中街向东走，到中街冰点城门口买一根“中街大果”', x: -21, z: 4.0, r: 4.8, reward: 80, onDone() { toast('中街大果：沈阳人的童年味道，奶香浓郁！'); } },
+  { title: '中街大果', desc: '沿中街向西走，到中街冰点城门口买一根“中街大果”', x: -21, z: 4.0, r: 4.8, reward: 80, onDone() { toast('中街大果：沈阳人的童年味道，奶香浓郁！'); } },
   { title: '故宫打卡', desc: '去沈阳故宫大政殿前打卡（可从北门“后宰门”进入）', x: 202, z: 172, r: 6.8, reward: 200, onDone() { toast('大政殿：清太宗皇太极所建，八角重檐攒尖顶，盛京地标。'); } },
   { title: '少帅府', desc: '去张氏帅府，到大青楼门前看看当年“老虎厅”所在', x: -220, z: 157, r: 5.8, reward: 300, onDone() { toast('大青楼：张作霖、张学良父子办公起居之地，因青砖建造而得名。'); } },
   {
@@ -100,7 +102,7 @@ const missions = [
       { x: 211, z: -62.5, r: 6.8, needCar: true },
     ],
   },
-  { title: '老边饺子', desc: '去老边饺子馆吃一顿（中街北侧东段），顺便回满血', x: 47, z: -10.5, r: 5.4, reward: 120, onDone() { player.health = player.maxHealth; toast('老边饺子：始创于1829年，汤煸馅饺子是一绝。生命值已回满！'); } },
+  { title: '老边饺子', desc: '去老边饺子馆吃一顿（MINISO 旁），顺便回满血', x: 36, z: 10.5, r: 5.4, reward: 120, onDone() { player.health = player.maxHealth; toast('老边饺子：始创于1829年，汤煸馅饺子是一绝。生命值已回满！'); } },
   { title: '鸡架大王', desc: '沈阳人的灵魂宵夜：去“鸡架大王”门口报到', x: -195, z: 10.5, r: 5.4, reward: 100, onDone() { toast('没有一只鸡能活着离开沈阳……'); } },
   { title: '自由模式', free: true, desc: '中街是你的了：随便逛、随便开。试试沿沈阳路一路向西、开车穿过怀远门出城，按 T 切换时间看夜景' },
 ];
@@ -201,7 +203,7 @@ function attachSpotlightsFor(car) { attachSpotlights(car); }
 
 function enterCar(c) {
   if (c.isAI) toast('借车成功：' + carDisplayName(c) + '（原车主：？？？）', 2400);
-  else if (c.isPlayerStart) toast('五菱宏光：秋名山车神座驾，出发！', 2400);
+  else if (c.isPlayerStart) toast('轿车：系好安全带，出发！', 2400);
   else toast('已上车：' + carDisplayName(c), 1800);
   c.isAI = false; c.parked = false; c.aiStuck = 0;
   player.car = c; player.state = 'car';
@@ -315,6 +317,10 @@ function destroyCar(car) {
   if (car.wrecked) return;
   car.wrecked = true; car.health = 0; car.speed = 0; car.vel.set(0, 0, 0);
   car.paint.color.multiplyScalar(0.09); car.paint.roughness = 0.95; car.paint.metalness = 0.1;
+  if (car.hyCloned) {
+    const burnt = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.92, metalness: 0.1 });
+    car.group.traverse(o => { if (o.isMesh) o.material = burnt; });
+  }
   car.headMat.emissiveIntensity = 0; car.tailMat.emissiveIntensity = 0;
   if (car.spot) for (const l of car.spot) l.intensity = 0;
   spawnExplosion(car.pos.x, 0.5, car.pos.z);
@@ -331,10 +337,11 @@ function respawnPlayer() {
   player.health = player.maxHealth;
   const fee = Math.min(player.money, 50);
   player.money -= fee;
-  player.pos.set(-84, 0, -1); player.vel.set(0, 0, 0); player.vy = 0; player.yaw = Math.PI / 2;
-  camYaw = Math.PI / 2; camPitch = 0.24; camDistCur = 6.6; player.knockT = 0;
+  player.pos.copy(screenSpawn); player.vel.set(0, 0, 0); player.vy = 0; player.yaw = screenYaw;
+  player.speed = 0; player.onGround = true; player.air = false;
+  framingScreen = true; spawnLift = 1.24; camYaw = screenYaw; camPitch = spawnPitch; camDist = camDistCur = 6.6; player.knockT = 0;
   player.human.root.position.copy(player.pos); player.human.root.rotation.set(0, player.yaw, 0);
-  toast(`你在中街倒下了……在牌坊附近醒来，医药费 ¥${fee}`, 3600);
+  toast(`你在中街倒下了……在以纯大屏前醒来，医药费 ¥${fee}`, 3600);
   flashScreen();
 }
 
@@ -354,6 +361,12 @@ function updateCamera(dt) {
     return;
   }
   mouseIdle += dt;
+  // 起步后平滑恢复跟随视角，手动转动镜头时立即交还控制。
+  if (framingScreen && player.state === 'car') framingScreen = false;
+  if (framingScreen && (player.speed > 0.1 || camPitch > spawnPitch)) {
+    camPitch = damp(camPitch, 0.24, 3, dt);
+    if (camPitch > 0.239) framingScreen = false;
+  }
   if (player.state === 'car' && player.car) {
     const car = player.car;
     if (mouseIdle > 0.9) { lookYaw = damp(lookYaw, 0, 2.2, dt); lookPitch = damp(lookPitch, 0, 2.2, dt); }
@@ -375,7 +388,8 @@ function updateCamera(dt) {
     camera.lookAt(tx, ty + 0.4, tz);
   } else {
     if (mouseIdle > 1.8 && player.speed > 1.2 && player.knockT <= 0) camYaw = dampAngle(camYaw, player.yaw, 1.4, dt);
-    const tx = player.pos.x, ty = player.pos.y + 1.55, tz = player.pos.z;
+    if (!framingScreen || camPitch > spawnPitch) spawnLift = damp(spawnLift,0,5,dt);
+    const tx = player.pos.x, ty = player.pos.y + 1.55 + spawnLift, tz = player.pos.z;
     const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     const dx = Math.sin(camYaw) * cp, dy = -sp, dz = Math.cos(camYaw) * cp;
     let d = camDist;
@@ -841,6 +855,7 @@ function applyLook(dx, dy) {
     camYaw -= dx * sens;
     camPitch = clamp(camPitch + dy * 0.00078, -0.22, 1.15);
   }
+  framingScreen = false;
   mouseIdle = 0;
 }
 
@@ -870,7 +885,7 @@ function showStartOverlay() {
       <div class="logo-cn">沈阳</div>
       <div class="logo-en">ONLINE</div>
       <div class="tag">中街篇 · 开放世界沙盒</div>
-      <p class="intro">从西顺城街到东顺城街，逛中街、开五菱宏光、抢出租车、打卡沈阳故宫与大帅府。<br>这里没有规则——只有 3.6 平方公里的盛京烟火气。</p>
+      <p class="intro">从西顺城街到东顺城街，逛中街、开轿车兜风、抢出租车、打卡沈阳故宫与大帅府。<br>这里没有规则——只有 3.6 平方公里的盛京烟火气。</p>
       ${CONTROLS_HTML}
       <button id="btn-start" class="btn">进入中街</button>
       <div class="foot">点击后鼠标将被锁定用于控制视角 · 按 ESC 可暂停</div>
@@ -881,6 +896,7 @@ function showStartOverlay() {
 function startGame() {
   audio.init(); audio.resume();
   gameState = 'playing';
+  if (screen3D) screen3D.t = 0;
   ui.overlay.classList.add('hidden');
   ui.hud.classList.remove('hidden');
   showMissionStart();
@@ -974,26 +990,31 @@ function simulate(dt) {
   updateHUD(dt);
 }
 
+function renderStreet(dt) {
+  updateSnowfall(dt);
+  render3DScreen(dt);
+  renderer.render(scene, camera);
+}
+
 let lastT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const t = now / 1000;
   let dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
   if (dt <= 0) dt = 0.016;
+  const weatherDt = lastT ? clamp(t - lastT, 0, 0.25) : dt;
   lastT = t;
   elapsed += dt;
   if (gameState === 'menu' || gameState === 'loading') {
     updateEnvironment(dt);
     menuCamera(dt);
-    render3DScreen(dt);
-    renderer.render(scene, camera);
+    renderStreet(weatherDt);
     return;
   }
   if (gameState === 'paused') { renderer.render(scene, camera); return; }
   if (mapOpen) { drawBigMap(); return; }   // 看地图时暂停世界，只画地图
   simulate(dt);
-  render3DScreen(dt);
-  renderer.render(scene, camera);
+  renderStreet(weatherDt);
 }
 
 /* ============================================================
@@ -1011,11 +1032,15 @@ function boot() {
   initEngine(ui.game);
   initSharedMaterials();
   buildGround();
+  buildSnowfall();
   buildRoads();
   buildFurniture();
+  buildCafeTables();
+  buildCoveredCars();
   buildShops();
   buildMalls();
   buildSouthBlocks();
+  buildStreetExtras();
   buildLandmarks();
   build3DScreen();
   buildLanterns();
@@ -1031,6 +1056,7 @@ function boot() {
   updateEnvironment(0.001);
   // 调试 / 自动化测试钩子（也方便玩家在控制台里玩）
   window.__SY = {
+    POLY_MODELS, PHOTO_IMG, HY3D, getHDRI: () => HDRI_TEX,
     player, vehicles, npcs, envState, missions, missionState, renderer, scene, camera, input, L, COLLIDERS, CIRCLES,
     toggleVehicle, enterCar, exitCar, knockNPC, damagePlayer, spawnExplosion, destroyCar, resetPlayerCar, tryPunch,
     openMap, closeMap, toggleMap, drawBigMap, zoomBigMap, panBigMap, centerBigMapOnPlayer, mv, isMapOpen: () => mapOpen,
@@ -1041,7 +1067,7 @@ function boot() {
     setCamOverride(x, y, z, tx, ty, tz) { camOverride = [x, y, z, tx, ty, tz]; },
     clearCamOverride() { camOverride = null; },
     step(dt, n) { for (let i = 0; i < (n || 1); i++) simulate(dt || 0.016); },
-    setCam(y, p, d) { camYaw = y; if (p !== undefined) camPitch = p; if (d !== undefined) { camDist = d; camDistCur = d; } mouseIdle = -999; },
+    setCam(y, p, d) { framingScreen = false; camYaw = y; if (p !== undefined) camPitch = p; if (d !== undefined) { camDist = d; camDistCur = d; } mouseIdle = -999; },
     getCam() { return { camYaw, camPitch, camDist, camDistCur, lookYaw, lookPitch }; },
     getState() { return { gameState, px: player.pos.x, py: player.pos.y, pz: player.pos.z, state: player.state, health: player.health, money: player.money, mission: missionState.idx, stage: missionState.stage, time: envState.time, day: envState.day }; },
   };
@@ -1052,13 +1078,15 @@ function boot() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  // 让“加载中”先绘制出来，再开始建城
+  // 让“加载中”先绘制出来，再开始加载模型、建城
   setTimeout(() => {
-    try { boot(); }
-    catch (err) {
-      console.error(err);
-      const ov = document.getElementById('overlay');
-      if (ov) ov.innerHTML = `<div class="panel"><div class="logo-cn small">加载失败</div><p class="intro">${String(err && err.message || err)}</p><p class="intro">请使用支持 WebGL 的现代浏览器（Chrome / Edge）打开。</p></div>`;
-    }
+    Promise.all([initPolyModels(), loadPhotoAssets(), loadHunyuanModels()]).then(() => {
+      try { boot(); }
+      catch (err) {
+        console.error(err);
+        const ov = document.getElementById('overlay');
+        if (ov) ov.innerHTML = `<div class="panel"><div class="logo-cn small">加载失败</div><p class="intro">${String(err && err.message || err)}</p><p class="intro">请使用支持 WebGL 的现代浏览器（Chrome / Edge）打开。</p></div>`;
+      }
+    });
   }, 60);
 });

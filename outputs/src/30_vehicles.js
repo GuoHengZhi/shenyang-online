@@ -66,6 +66,10 @@ function taxiSignTex() {
 
 function createCar(type, color, opt) {
   opt = opt || {};
+  // 若指定了混元生3D 模型且已加载，用 AI 模型作车身（否则用程序化车模）
+  if (opt.hyModel && typeof HY3D !== 'undefined' && HY3D[opt.hyModel] && typeof createHunyuanCar === 'function') {
+    try { const hy = createHunyuanCar(type, color, opt); if (hy) return hy; } catch (e) { console.warn('hunyuan car fail', e); }
+  }
   const spec = CAR_SPECS[type];
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), metalness: 0.7, roughness: 0.3, envMapIntensity: 1.25 });
@@ -435,8 +439,8 @@ function updateAI(car, dt) {
 function spawnParkedCars() {
   const park = [
     // 北中街路北侧
-    ['sedan', '#c9ced3', -250, -63.4, Math.PI / 2], ['suv', '#16191d', -180, -63.4, Math.PI / 2],
-    ['taxi', '#1e8e84', -78, -63.4, Math.PI / 2], ['van', '#ecebe4', 64, -63.4, Math.PI / 2],
+    ['sedan', '#c9ced3', -250, -63.4, Math.PI / 2, 'sedan'], ['suv', '#16191d', -180, -63.4, Math.PI / 2],
+    ['taxi', '#1e8e84', -78, -63.4, Math.PI / 2], ['van', '#ecebe4', 64, -63.4, Math.PI / 2, 'van'],
     ['sedan', '#1f4e9e', 150, -63.4, Math.PI / 2], ['sports', '#b3211f', 236, -63.4, Math.PI / 2],
     // 沈阳路南侧
     ['sedan', '#6a6f75', -60, 71.6, -Math.PI / 2], ['suv', '#25405f', 88, 71.6, -Math.PI / 2],
@@ -445,12 +449,12 @@ function spawnParkedCars() {
     ['sedan', '#e0a428', -40, -131.2, Math.PI / 2], ['suv', '#c9ced3', 120, -131.2, Math.PI / 2],
   ];
   for (const p of park) {
-    const car = createCar(p[0], p[1], { x: p[2], z: p[3], yaw: p[4] });
+    const car = createCar(p[0], p[1], { x: p[2], z: p[3], yaw: p[4], hyModel: p[5] });
     car.parked = true;
     addVehicle(car);
   }
-  // 主角的五菱宏光（金色）
-  const wl = createCar('van', '#d8cfad', { x: -4, z: 5.6, yaw: Math.PI / 2, plate: '辽A·E7368', name: '五菱宏光' });
+  // 主角的轿车（混元生3D 模型；若模型缺失自动回退程序化轿车）
+  const wl = createCar('sedan', '#e9e8e3', { x: -10, z: 5.6, yaw: Math.PI / 2, plate: '辽A·9K521', name: '轿车', hyModel: 'sedan' });
   wl.parked = true;
   wl.isPlayerStart = true;
   addVehicle(wl);

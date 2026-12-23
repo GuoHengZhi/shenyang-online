@@ -1,112 +1,220 @@
-/* ============================================================
- *  沈阳 Online · 中街篇  —— 26 中街裸眼 3D 大屏（大商新玛特转角）
- *  用 WebGLRenderTarget 实时渲染一个 3D 小场景（旋转的金色“中街大果”+ 霓虹圆环），
- *  贴到 1/4 圆柱弧形 LED 屏上 —— 屏幕内容是真正实时 3D，而非静态贴图。
- * ============================================================ */
-let screen3D = null;
-
-function build3DScreen() {
-  const O = { x: -140, z: -17 }, R = 5.2, y0 = 8.3, h = 11.4;
-  // 渲染目标（LED 屏内容）
-  const rt = new THREE.WebGLRenderTarget(1024, 512, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  rt.texture.encoding = THREE.sRGBEncoding;
-  const screenMat = new THREE.MeshBasicMaterial({ map: rt.texture, toneMapped: false, fog: false });
-  const geo = new THREE.CylinderGeometry(R, R, h, 30, 1, true, 0, Math.PI / 2);
-  const mesh = new THREE.Mesh(geo, screenMat);
-  mesh.position.set(O.x, y0 + h / 2, O.z);
-  scene.add(mesh);
-  // 深色边框外壳 + 上下弧形包边 + 顶部射灯
-  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.45, metalness: 0.55, side: THREE.DoubleSide });
-  const shell = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.03, R - 0.03, h + 1.0, 30, 1, true, -0.06, Math.PI / 2 + 0.12), bezelMat);
-  shell.position.set(O.x, y0 + h / 2, O.z); scene.add(shell);
-  for (const yy of [y0 - 0.45, y0 + h + 0.45]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(R + 0.55, 0.3, 8, 32, Math.PI / 2), bezelMat);
-    ring.rotation.x = Math.PI / 2; ring.position.set(O.x, yy, O.z); scene.add(ring);
+function buildChristmasTree() {
+  const x=44, z=-5.5, radius=5.25, height=17.6;
+  const {g,mesh,paint}=streetKit('以纯门前 · 2027 圣诞树',x,z,-1.26);
+  const gold=new THREE.MeshBasicMaterial({color:0xffe69c,toneMapped:false});
+  const red=paint(0x940e19,.24);
+  for(const [y,r,h,m] of [[.55,5.48,1.05,red],[.19,5.5,.07,gold],[.96,5.51,.11,gold]]) {
+    mesh(new THREE.CylinderGeometry(r,r,h,72),m,0,y,0);
   }
-  // 四根射灯短臂
-  for (let i = 0; i < 4; i++) {
-    const a = (i + 0.5) / 4 * Math.PI / 2;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.4), MAT.metalDark);
-    arm.position.set(O.x + Math.sin(a) * (R + 0.35), y0 + h + 0.32, O.z + Math.cos(a) * (R + 0.35));
-    arm.rotation.y = a + Math.PI / 2; scene.add(arm);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2cc, emissiveIntensity: 1.6 }));
-    lamp.position.set(O.x + Math.sin(a) * (R + 0.95), y0 + h + 0.18, O.z + Math.cos(a) * (R + 0.95)); scene.add(lamp);
+  // 由实拍树冠逐层取样，前后保留完整的 2027 字样。
+  const profile=[];
+  for(let i=0;i<=96;i++) {
+    const v=i/96;
+    profile.push(new THREE.Vector2((radius-.55)*(1-v)+.55+.24*(1-(i%6)/6),height*v));
   }
-  // 背板支撑（连到楼体墙角）
-  for (let i = 0; i < 3; i++) {
-    const a = (i + 1) / 4 * Math.PI / 2;
-    const sup = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 3.2), MAT.metalDark);
-    sup.position.set(O.x + Math.sin(a) * (R - 1.0), y0 + 1.2 + i * 3.8, O.z + Math.cos(a) * (R - 1.0));
-    sup.rotation.y = a; scene.add(sup);
+  const fir=new THREE.LatheGeometry(profile,96);
+  const p=fir.attributes.position, uv=fir.attributes.uv;
+  for(let i=0;i<p.count;i++) {
+    const v=p.getY(i)/height;
+    uv.setXY(i,.5+p.getX(i)*.087,v);
   }
-
-  // ---------------- LED 屏内播放的 3D 场景 ----------------
-  const ss = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(42, 2, 0.1, 80);
-  cam.position.set(0, 0, 9.4); cam.lookAt(0, 0, 0);
-  // 深蓝渐变背景
-  const bgC = makeCanvas(256, 256), bx = bgC.getContext('2d');
-  const bgG = bx.createLinearGradient(0, 0, 0, 256);
-  bgG.addColorStop(0, '#020817'); bgG.addColorStop(0.55, '#06204a'); bgG.addColorStop(1, '#0b3f86');
-  bx.fillStyle = bgG; bx.fillRect(0, 0, 256, 256);
-  const bgT = new THREE.CanvasTexture(bgC); bgT.encoding = THREE.sRGBEncoding;
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(22, 11), new THREE.MeshBasicMaterial({ map: bgT, toneMapped: false, depthWrite: false }));
-  bg.position.z = -5.5; ss.add(bg);
-  // 霓虹圆环
-  const neon = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
-  const r1 = new THREE.Mesh(new THREE.TorusGeometry(3.7, 0.055, 8, 72), neon(0x33d6ff)); r1.position.z = -2.4; ss.add(r1);
-  const r2 = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.045, 8, 72), neon(0xff5ad0)); r2.position.z = -2.9; ss.add(r2);
-  const r3 = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.035, 8, 72), neon(0xffd24a)); r3.position.z = -1.9; ss.add(r3);
-  // 主体：巨型金色“中街大果”雪糕（缓慢旋转 + 上下浮动）
-  const goldM = new THREE.MeshStandardMaterial({ color: 0xecc463, metalness: 0.6, roughness: 0.22, emissive: 0x8a5a10, emissiveIntensity: 0.5 });
-  const chocM = new THREE.MeshStandardMaterial({ color: 0xc08028, metalness: 0.7, roughness: 0.2, emissive: 0x7a4308, emissiveIntensity: 0.5 });
-  const woodM = new THREE.MeshStandardMaterial({ color: 0xc8a062, metalness: 0.2, roughness: 0.5, emissive: 0x3a2a10, emissiveIntensity: 0.3 });
-  const hero = new THREE.Group();
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 20), woodM); stick.position.y = -1.55; hero.add(stick);
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.02, 2.2, 8, 28), goldM); body.scale.set(1, 1, 0.56); body.position.y = 0.25; hero.add(body);
-  const coat = new THREE.Mesh(new THREE.CapsuleGeometry(1.06, 0.75, 8, 28), chocM); coat.scale.set(1, 1, 0.6); coat.position.y = 1.1; hero.add(coat);
-  hero.position.set(0, -0.1, 0.8);
-  ss.add(hero);
-  ss.add(new THREE.AmbientLight(0x8899cc, 0.9));
-  const dl = new THREE.DirectionalLight(0xfff2d0, 2.2); dl.position.set(4, 6, 8); ss.add(dl);
-  const pl1 = new THREE.PointLight(0x44ccff, 2.2, 40); pl1.position.set(-5, 2, 4); ss.add(pl1);
-  const pl2 = new THREE.PointLight(0xff5ad0, 2.0, 40); pl2.position.set(5, -2, 3); ss.add(pl2);
-  // 环绕的小金块
-  const sparks = new THREE.Group();
-  const spGeo = new THREE.OctahedronGeometry(0.17, 0);
-  const spMat = new THREE.MeshBasicMaterial({ color: 0xffe27a, toneMapped: false });
-  for (let i = 0; i < 14; i++) {
-    const sp = new THREE.Mesh(spGeo, spMat);
-    const a = i / 14 * TAU;
-    sp.position.set(Math.cos(a) * 3.4, Math.sin(a * 2) * 1.5, Math.sin(a) * 1.8);
-    sparks.add(sp);
+  const evergreen=ctex(PHOTO_IMG.festive,{repeat:false});
+  const leaves=new THREE.MeshStandardMaterial({map:evergreen,emissiveMap:evergreen,emissive:0xffffff,emissiveIntensity:.36,roughness:.84});
+  mesh(fir,leaves,0,1.04,0);
+  const balls=[], snow=[], lights=[];
+  for(let i=0;i<960;i++){
+    const v=(i+.5)/960, a=i*2.39996, r=radius+.16-(radius-.55)*v;
+    const y=1.04+v*height, px=r*Math.sin(a), pz=r*Math.cos(a);
+    if(v>.38 && v<.56 && Math.abs(px)<2.17) continue;
+    if(i%5===0) balls.push([px,y,pz,.16+.11*Math.abs(Math.sin(i)),i%3?0xae061a:0xe4d7bb]);
+    else if(i%7===0) snow.push([px,y,pz,.34+.22*Math.sin(i)**2,0xe5ecf6]);
+    else lights.push([px,y,pz,.033+.031*Math.cos(i)**2,i%2?0xffdf95:0xfff7ec]);
   }
-  ss.add(sparks);
-  // 底部文字条
-  const tc = makeCanvas(1024, 128), tx2 = tc.getContext('2d');
-  tx2.clearRect(0, 0, 1024, 128);
-  tx2.font = '900 72px ' + FONT_SANS; tx2.textAlign = 'center'; tx2.textBaseline = 'middle';
-  tx2.shadowColor = '#33d6ff'; tx2.shadowBlur = 22; tx2.fillStyle = '#eaf8ff';
-  tx2.fillText('沈阳中街 · 裸眼 3D 大屏', 512, 66);
-  const tt = new THREE.CanvasTexture(tc); tt.encoding = THREE.sRGBEncoding;
-  const txt = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 1.1), new THREE.MeshBasicMaterial({ map: tt, transparent: true, toneMapped: false, depthWrite: false }));
-  txt.position.set(0, -2.62, 1.6); ss.add(txt);
-
-  screen3D = { rt, scene: ss, cam, hero, r1, r2, r3, sparks, t: 0 };
+  function scatter(items,mat,flatten) {
+    const obj=new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,7),mat,items.length);
+    const matrix=new THREE.Matrix4();
+    items.forEach(([px,y,pz,r,color],i)=>{
+      obj.setMatrixAt(i,matrix.makeScale(r,r*flatten,r).setPosition(px,y,pz));
+      obj.setColorAt(i,new THREE.Color(color));
+    });
+    g.add(obj);
+  }
+  scatter(balls,new THREE.MeshStandardMaterial({metalness:.32,roughness:.2,emissive:0x320606}),1);
+  scatter(snow,new THREE.MeshStandardMaterial({roughness:1}),.4);
+  scatter(lights,new THREE.MeshBasicMaterial({toneMapped:false}),1);
+  const star=new THREE.Shape();
+  for(let i=0;i<16;i++) {
+    const a=i*Math.PI/8, r=i%2?.5:i%4?1.07:1.36;
+    star[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r);
+  }
+  star.closePath();
+  mesh(new THREE.ExtrudeGeometry(star,{depth:.18,bevelThickness:.09,bevelSize:.06,bevelSegments:2}),gold,0,19.23,0);
+  const halo=makeCanvas(128,128), ctx=halo.getContext('2d'), grad=ctx.createRadialGradient(64,64,0,64,64,64);
+  grad.addColorStop(0,'#fff'); grad.addColorStop(.3,'rgba(255,222,128,.6)'); grad.addColorStop(1,'rgba(255,180,30,0)');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,128,128);
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:ctex(halo),blending:THREE.AdditiveBlending,depthWrite:false}));
+  glow.scale.setScalar(6); glow.position.set(0,19.23,.45); g.add(glow);
+  addCircleCollider(x,z,5.5);
+  mapData.landmarks.push({type:'dot',x,z,color:'#ffc451',label:'圣诞树'});
 }
 
+// 正面沿朝阳街直行，再以八米半径转向步行街。按沿墙距离展开整张广告。
+const yishionCorner={x:34,z:-22};
+function buildYishion(display) {
+  const {g,box,mesh,paint,panel,photo,finish}=streetKit('以纯 YISHION',yishionCorner.x,yishionCorner.z);
+  const R=8, turn=R*Math.PI/2, length=14+turn+3;
+  function path(d,off) {
+    const a=clamp((d-14)/R,0,Math.PI/2);
+    return [-(R+off)*Math.cos(a)+Math.max(0,d-14-turn),
+      (R+off)*Math.sin(a)+Math.min(0,d-14),a-Math.PI/2];
+  }
+  function wrap(mat,low,high,off,leftExtra=0) {
+    const xyz=[],uv=[],idx=[];
+    for(let i=0;i<=144;i++) {
+      const u=i/144, [x,z]=path(u*(length+leftExtra)-leftExtra,off), j=i*2;
+      xyz.push(x,low,z,x,high,z); uv.push(u,0,u,1);
+      if(i) idx.push(j-2,j,j+1,j-2,j+1,j-1);
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(idx); geo.computeVertexNormals(); mesh(geo,mat,0,0,0);
+  }
+  const dark=paint(0x20222c), pale=paint(0xa8acaf,.25), metal=paint(0x4d505b,.12);
+  box(dark,13,12,-11.5,42,16,23);
+  box(dark,17,12,4,34,16,8);
+  box(dark,13.5,2,-11.5,41,4,23);
+  box(dark,17,2,3.5,34,4,7);
+  mesh(new THREE.CylinderGeometry(R,R,16,80),dark,0,12,0);
+  mesh(new THREE.CylinderGeometry(6.9,6.9,4,80),dark,0,2,0);
+  // 左侧屏幕、包边与门头共用延伸长度，右端及转角保持原位。
+  const leftExtra=5;
+  wrap(display,7.03,19.91,.13,leftExtra);
+  const graphite=new THREE.MeshBasicMaterial({color:0x22232a,toneMapped:false});
+  wrap(graphite,4.04,7,.18,leftExtra);
+  panel(graphite,-8.08,5.5,-18.5-leftExtra/2,9-leftExtra,3,-Math.PI/2);
+  wrap(dark,19.91,20.04,.18,leftExtra);
+  wrap(pale,6.92,7.04,.24,leftExtra);
+  const door=photo('yDoor',.48); door.map.wrapS=THREE.RepeatWrapping; door.map.repeat.x=2;
+  wrap(door,.39,4.05,-.88);
+  const extraRibs=Math.round(200*leftExtra/length);
+  const ribs=new THREE.InstancedMesh(new THREE.BoxGeometry(.061,2.85,.1),
+    new THREE.MeshBasicMaterial({color:0x767882,toneMapped:false}),201+extraRibs);
+  const ribTransform=new THREE.Matrix4();
+  for(let i=-extraRibs;i<=200;i++) {
+    const [x,z,a]=path(i*length/200,.23);
+    ribs.setMatrixAt(i+extraRibs,ribTransform.makeRotationY(a).setPosition(x,5.51,z));
+    if(i>=0 && i%10===0) {
+      const [dx,dz]=path(i*length/200,-.8);
+      mesh(new THREE.BoxGeometry(.073,3.66,.13),dark,dx,2.2,dz,a);
+    }
+  }
+  g.add(ribs);
+  const extraPixels=Math.round(3072*leftExtra/length);
+  const sign=makeCanvas(3072+extraPixels,300), sc=sign.getContext('2d');
+  sc.fillStyle='#fff'; sc.textAlign='center'; sc.textBaseline='middle';
+  sc.shadowBlur=14; sc.shadowColor='#fff'; sc.font='bold 151px Arial, Microsoft YaHei';
+  sc.save();
+  sc.translate(612+extraPixels*.25,164);
+  sc.scale(1.25,1);
+  sc.fillText('YISHION 以纯',0,0);
+  sc.restore();
+  sc.fillText('YISHION 以纯',2400+extraPixels,164);
+  wrap(new THREE.MeshBasicMaterial({map:ctex(sign),transparent:true,toneMapped:false}),4.1,6.89,.38,leftExtra);
+  for(let i=0;i<3;i++){
+    const r=R+.65-i*.35;
+    mesh(new THREE.CylinderGeometry(r,r,.135,80),i===2?pale:metal,0,.09+i*.135,0);
+    box(metal,-r/2,.09+i*.135,-7,r,.135,14);
+    box(metal,1.5,.09+i*.135,r/2,3,.135,r);
+  }
+  const leftWindows=photo('yLeft',.56);
+  leftWindows.map.repeat.x=(9-leftExtra)/9;
+  panel(leftWindows,-8.05,13.45,-18.5-leftExtra/2,9-leftExtra,12.94,-Math.PI/2);
+  panel(photo('yRight',.65),8,13.5,8.06,10,13);
+  panel(photo('yCafe',.58),8,4.24,8.08,10,5.5);
+  box(dark,-7.5,2,-18.5,1,4,9);
+  box(dark,18.5,2,7.5,31,4,1);
+  panel(door,-8.06,2,-18.5,9,4,-Math.PI/2);
+  panel(door,8,.82,8.06,10,1.64);
+  panel(facadeMaterial('glass',0,21,16,{}),23.5,12,8.04,21,16);
+  panel(shopfrontMaterial(2,2),23.5,2,8.04,21,4);
+  const paintRed=paint(0xc92130,1.3);
+  for(let i=13;i<=34;i+=3) box(paintRed,i,15,8.12,.085,10,.15);
+  finish();
+  addBoxCollider(47.5,-33.5,41,23,20);
+  addBoxCollider(51,-18.5,34,7,20);
+  addBoxCollider(52.5,-14.5,31,1,20);
+  addBoxCollider(26.5,-40.5,1,9,20);
+  addCircleCollider(34,-22,7.16);
+  mapData.buildings.push({x:47,z:-29.5,w:42,d:31,color:'#805783',name:'以纯 · 3D大屏',major:true});
+  buildChristmasTree();
+}
+
+let screen3D = null;
+function build3DScreen() {
+  const rt = new THREE.WebGLRenderTarget(1100,430);
+  rt.texture.encoding = THREE.sRGBEncoding;
+  buildYishion(new THREE.MeshBasicMaterial({ map:rt.texture, toneMapped:false }));
+  const stage = new THREE.Scene(), cam = new THREE.OrthographicCamera(-550,550,215,-215,1,1500);
+  cam.position.z = 900;
+  const back = makeCanvas(1100,430), ctx = back.getContext('2d');
+  ctx.drawImage(PHOTO_IMG.tour,0,0);
+  const bird = makeCanvas(265,176), bc = bird.getContext('2d');
+  bc.drawImage(back,466,254,265,176,0,0,265,176);
+  const pixels = bc.getImageData(0,0,265,176);
+  for(let i=0;i<pixels.data.length;i+=4) {
+    const a = pixels.data;
+    if(a[i]>225 && a[i+1]>185 && a[i+2]<190) a[i+3]=0;
+  }
+  bc.putImageData(pixels,0,0);
+  ctx.drawImage(back,440,254,25,176,466,254,265,176);
+  function layer(c,w,h,x,y,z) {
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w,h,32,16),new THREE.MeshBasicMaterial({
+      map:ctex(c,{repeat:false}), transparent:true, toneMapped:false
+    }));
+    plane.position.set(x,y,z); stage.add(plane); return plane;
+  }
+  // 只滚动实拍中的文字区域，保持下方小鸟与屏框的位置。
+  const strip = makeCanvas(1100,254), base = makeCanvas(1100,176);
+  strip.getContext('2d').drawImage(back,0,0);
+  base.getContext('2d').drawImage(back,0,-254);
+  const ticker = layer(strip,1100,254,0,88,0).material.map;
+  ticker.wrapS = THREE.RepeatWrapping;
+  layer(base,1100,176,0,-127,0);
+  const hero = layer(bird,265,176,48.5,-127,15);
+  const pos = hero.geometry.attributes.position;
+  for (let i=0;i<pos.count;i++) {
+    const r2 = (pos.getX(i)/129)**2 + (pos.getY(i)/132)**2;
+    pos.setZ(i, 48*Math.sqrt(Math.max(0,1-r2)));
+  }
+  // 取实拍屏面的紫色纹理，补齐原照片左侧裁掉的字。
+  const city=makeCanvas(1100,430), cc=city.getContext('2d');
+  for(let x=0;x<1100;x+=550) {
+    cc.drawImage(PHOTO_IMG.ledCity,0,0,550,54,x,0,550,190);
+    cc.drawImage(PHOTO_IMG.ledCity,0,355,216,115,x,190,550,240);
+  }
+  cc.fillStyle='rgba(39,13,62,.32)'; cc.fillRect(0,0,1100,430);
+  cc.fillStyle='#fff'; cc.textAlign='center'; cc.shadowColor='#381434'; cc.shadowBlur=12;
+  cc.font='900 243px Microsoft YaHei, sans-serif'; cc.fillText('沈阳',550,263);
+  cc.font='bold 88px Arial'; cc.fillText('SHENYANG',550,350);
+  const title=layer(city,1100,430,0,0,100);
+  title.renderOrder=2;
+  const bloom=layer(PHOTO_IMG.bloom,1100,430,0,0,110);
+  bloom.renderOrder=3;
+  screen3D = {rt,scene:stage,cam,hero,ticker,title,bloom,t:0};
+
+}
 function render3DScreen(dt) {
   const s = screen3D;
   if (!s) return;
   s.t += dt;
-  s.hero.rotation.y = Math.sin(s.t * 0.6) * 0.8;   // 左右摇摆，尽量面向观众
-  s.hero.position.y = -0.1 + Math.sin(s.t * 1.5) * 0.25;
-  s.r1.rotation.z = s.t * 0.5;
-  s.r2.rotation.z = -s.t * 0.35; s.r2.rotation.x = Math.sin(s.t * 0.4) * 0.5;
-  s.r3.rotation.z = s.t * 0.85;
-  s.sparks.rotation.y = s.t * 0.9; s.sparks.rotation.z = Math.sin(s.t * 0.6) * 0.2;
+  const phase = s.t % 25;
+  s.bloom.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : phase < 23 ? -1100 : 550*(25-phase);
+  s.title.position.x = phase < 10 ? 0 : phase < 12 ? -550*(phase-10) : phase < 23 ? -1100 : 550*(25-phase);
+  s.ticker.offset.x = ((phase+13) % 25) / 13;
+  s.hero.position.y = -127 - 6*(1-Math.cos(s.t*1.7));
+  s.hero.rotation.y = Math.sin(s.t)*0.12;
   renderer.setRenderTarget(s.rt);
-  renderer.clear();
-  renderer.render(s.scene, s.cam);
+  renderer.render(s.scene,s.cam);
   renderer.setRenderTarget(null);
 }

@@ -154,6 +154,17 @@ function buildSky() {
 
 /* ---------- 环境反射（让车漆 / 玻璃有质感） ---------- */
 function buildEnvMap() {
+  // 优先使用 Poly Haven 实拍 HDRI 天空做环境反射（玻璃 / 车漆 / 金属反光）
+  if (typeof HDRI_TEX !== 'undefined' && HDRI_TEX) {
+    try {
+      const pm = new THREE.PMREMGenerator(renderer);
+      HDRI_TEX.mapping = THREE.EquirectangularReflectionMapping;
+      const envRT = pm.fromEquirectangular(HDRI_TEX);
+      scene.environment = envRT.texture;
+      pm.dispose();
+      return;
+    } catch (e) { console.warn('HDRI env failed', e); }
+  }
   const envScene = new THREE.Scene();
   const c = makeCanvas(64, 256), x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 256);
@@ -188,6 +199,95 @@ function groundPlane(w, l, mat, cx, y, cz, rotY) {
   return m;
 }
 
+// 各层使用同一张无缝噪声图，按世界坐标采样，避免道路分段处的雪纹断开。
+function makeSnowMask() {
+  const c = makeCanvas(512,512), ctx = c.getContext('2d');
+  let seed = 715;
+  function random() {
+    seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let n=4; n<=512; n*=2) {
+    const tile = makeCanvas(n+2,n+2), t = tile.getContext('2d');
+    const pixels = t.createImageData(n+2,n+2);
+    const values = Uint8Array.from({length:n*n},()=>random()*256);
+    for(let y=0;y<n+2;y++) for(let x=0;x<n+2;x++) {
+      const i = 4*(y*(n+2)+x);
+      pixels.data[i] = values[(y%n)*n+x%n];
+      pixels.data[i+3] = 255;
+    }
+    t.putImageData(pixels,0,0);
+    ctx.globalAlpha = n===4 ? 1 : n<=16 ? .4 : .19;
+    ctx.drawImage(tile,1,1,n,n,0,0,512,512);
+  }
+  return ctex(c,{srgb:false});
+}
+
+let snowMask;
+function dustWithSnow(mat, surface) {
+  if (!snowMask) snowMask = makeSnowMask();
+  mat.customProgramCacheKey = () => 'winter-' + surface;
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.snowMask = {value:snowMask};
+    shader.vertexShader = 'varying vec2 snowXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n snowXZ = (modelMatrix * vec4(position,1.0)).xz;');
+    shader.fragmentShader = 'uniform sampler2D snowMask; varying vec2 snowXZ;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      float snow = texture2D(snowMask, snowXZ / 23.0).r * 0.78
+                 + texture2D(snowMask, snowXZ.yx / 4.3).r * 0.22;
+      float edge = ${surface==='street' ? 'smoothstep(4.0,12.5,abs(snowXZ.y)) * 0.14' :
+        surface==='road' ? 'smoothstep(0.37,0.5,abs(vUv.x-0.5)) * 0.16 - 0.13' : '0.035'};
+      float cover = smoothstep(0.47,0.61,snow+edge);
+      float grainSnow = texture2D(snowMask,snowXZ / 1.9).r;
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.72,0.81,0.91)*(0.76+0.38*grainSnow),0.09+0.88*cover);
+    `);
+  };
+  return mat;
+}
+
+// 两层雪花在镜头周围循环，保留世界位置，转身时不会跟屏幕一起转。
+const snowLayers = [];
+function buildSnowfall() {
+  const sprite = makeCanvas(32,32), ctx = sprite.getContext('2d');
+  const g = ctx.createRadialGradient(16,16,0,16,16,16);
+  g.addColorStop(0,'white'); g.addColorStop(.38,'rgba(255,255,255,.94)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,32,32);
+  const map = ctex(sprite,{repeat:false});
+  for (const [count,width,height,size,opacity] of [[3400,60,26,.115,.76],[650,26,16,.077,.94]]) {
+    const geo = new THREE.BufferGeometry(), xyz = new Float32Array(count*3);
+    for(let i=0;i<xyz.length;i+=3) {
+      xyz[i]=Math.random()*width; xyz[i+1]=Math.random()*height; xyz[i+2]=Math.random()*width;
+    }
+    const pos = new THREE.BufferAttribute(xyz,3).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position',pos);
+    const flakes = new THREE.Points(geo,new THREE.PointsMaterial({
+      map,size,opacity,transparent:true,depthWrite:false,toneMapped:false
+    }));
+    flakes.frustumCulled=false;
+    flakes.name='中街飘雪';
+    scene.add(flakes);
+    snowLayers.push({pos,width,height});
+  }
+}
+let snowTime = 0;
+function updateSnowfall(dt) {
+  snowTime += dt;
+  for(const {pos,width,height} of snowLayers) {
+    const a=pos.array, left=camera.position.x-width/2, near=camera.position.z-width/2;
+    const bottom=Math.max(.07,camera.position.y-height*.55);
+    for(let i=0;i<a.length;i+=3) {
+      a[i] += (.43+.37*Math.sin(snowTime*1.2+i))*dt;
+      a[i+1] -= (1.05+(i%29)*.04)*dt;
+      a[i+2] += .31*Math.cos(snowTime*.85+i)*dt;
+      a[i] -= width*Math.floor((a[i]-left)/width);
+      a[i+1] -= height*Math.floor((a[i+1]-bottom)/height);
+      a[i+2] -= width*Math.floor((a[i+2]-near)/width);
+    }
+    pos.needsUpdate=true;
+  }
+}
+
 function buildGround() {
   // 大地面（沥青）
   const gt = texAsphalt(); gt.repeat.set(150, 130);
@@ -197,7 +297,7 @@ function buildGround() {
   // 中街步行街铺装
   const pt = texPavement(); pt.repeat.set(600 / 8, 26 / 8);
   const pm = new THREE.MeshStandardMaterial({ map: pt, roughness: 0.72, metalness: 0.05, envMapIntensity: 0.4 });
-  scene.add(groundPlane(600, 26, pm, 0, 0.03, 0));
+  scene.add(groundPlane(600, 26, dustWithSnow(pm,"street"), 0, 0.03, 0));
 
   // 人行道基底
   const st = texSidewalk();
@@ -205,7 +305,7 @@ function buildGround() {
     const w = r[1] - r[0], d = r[3] - r[2];
     const t = st.clone(); t.needsUpdate = true; t.repeat.set(w / 3, d / 3);
     const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0.0 });
-    scene.add(groundPlane(w, d, m, (r[0] + r[1]) / 2, 0.018, (r[2] + r[3]) / 2));
+    scene.add(groundPlane(w, d, dustWithSnow(m,"walk"), (r[0] + r[1]) / 2, 0.018, (r[2] + r[3]) / 2));
   }
 }
 
@@ -225,7 +325,7 @@ function buildRoads() {
     const len = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2;
     const mat = roadMat(r.w, r.lanes).clone();
     mat.map = roadMat(r.w, r.lanes).map.clone(); mat.map.needsUpdate = true; mat.map.repeat.set(1, len / 12);
-    scene.add(groundPlane(r.w, len, mat, cx, y, r.z, Math.PI / 2));
+    scene.add(groundPlane(r.w, len, dustWithSnow(mat,"road"), cx, y, r.z, Math.PI / 2));
     y += 0.001;
   }
   // 南北向道路（分段，避免与东西路重叠）
@@ -234,7 +334,7 @@ function buildRoads() {
       const len = s[1] - s[0], cz = (s[0] + s[1]) / 2;
       const mat = roadMat(r.w, r.lanes).clone();
       mat.map = roadMat(r.w, r.lanes).map.clone(); mat.map.needsUpdate = true; mat.map.repeat.set(1, len / 12);
-      scene.add(groundPlane(r.w, len, mat, r.x, y, cz));
+      scene.add(groundPlane(r.w, len, dustWithSnow(mat,"road"), r.x, y, cz));
       y += 0.0005;
     }
   }
@@ -275,7 +375,7 @@ function initSharedMaterials() {
   MAT.gold = new THREE.MeshStandardMaterial({ color: 0xe2ad33, roughness: 0.3, metalness: 0.82, envMapIntensity: 1.1 });
   MAT.stoneWhite = new THREE.MeshStandardMaterial({ color: 0xbdb7a9, roughness: 0.85, metalness: 0.02 });
   MAT.stoneDark = new THREE.MeshStandardMaterial({ color: 0x6d6a64, roughness: 0.9 });
-  MAT.pillarRed = new THREE.MeshStandardMaterial({ color: 0x9c2a20, roughness: 0.7 });
+  MAT.pillarRed = new THREE.MeshStandardMaterial({ color: 0x8a1f17, roughness: 0.7 });
   MAT.pillarDark = new THREE.MeshStandardMaterial({ color: 0x5a1410, roughness: 0.7 });
   MAT.doorRed = new THREE.MeshStandardMaterial({ color: 0x7d1c14, roughness: 0.6 });
   MAT.roofDark = new THREE.MeshStandardMaterial({ color: 0x3b3e44, roughness: 0.9 });
@@ -436,7 +536,7 @@ function makeHipRoof(w, d, h, ridgeFrac, mat, opt) {
  * ============================================================ */
 function buildFurniture() {
   const lampPos = [];
-  for (let x = -286; x <= 286; x += 26) { lampPos.push([x, -12.4, 1]); lampPos.push([x, 12.4, -1]); }
+  for (let x = -286; x <= 286; x += 26) { if (x===26) continue; lampPos.push([x, -12.4, 1]); lampPos.push([x, 12.4, -1]); }
   for (let x = -300; x <= 300; x += 40) {
     lampPos.push([x, -140 - 11.6, 1]); lampPos.push([x, -140 + 11.6, -1]);
     lampPos.push([x, 275 - 11.6, 1]); lampPos.push([x, 275 + 11.6, -1]);
@@ -450,22 +550,28 @@ function buildFurniture() {
     }
   }
   lampPositions = lampPos.map(p => [p[0], 6.0, p[1]]);
+  // 混元生3D 仿古路灯：把中街中央段 8 盏换成 AI 模型（原实例化灯杆不再生成）
+  let hyLampSpots = [];
+  if (typeof HY3D !== 'undefined' && HY3D['lamp']) {
+    for (const x of [-52, 0, 52, 104]) for (const z of [-12.4, 12.4]) hyLampSpots.push([x, z]);
+  }
+  const lampPosInst = hyLampSpots.length ? lampPos.filter(p => !hyLampSpots.some(h => Math.abs(h[0] - p[0]) < 1 && Math.abs(h[1] - p[1]) < 1)) : lampPos;
 
   // 灯杆 / 灯头 / 灯座
   const poleGeo = new THREE.CylinderGeometry(0.085, 0.13, 6.6, 8);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2f3338, roughness: 0.5, metalness: 0.65 });
-  const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampPos.length);
+  const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampPosInst.length);
   const headGeo = new THREE.SphereGeometry(0.33, 12, 10);
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffc66a, emissiveIntensity: 0.2, roughness: 0.4 });
   MAT.lampHead = headMat;
-  const heads = new THREE.InstancedMesh(headGeo, headMat, lampPos.length);
+  const heads = new THREE.InstancedMesh(headGeo, headMat, lampPosInst.length);
   const baseGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.5, 10);
-  const bases = new THREE.InstancedMesh(baseGeo, poleMat, lampPos.length);
+  const bases = new THREE.InstancedMesh(baseGeo, poleMat, lampPosInst.length);
   const capGeo = new THREE.CylinderGeometry(0.42, 0.12, 0.22, 10);
-  const caps = new THREE.InstancedMesh(capGeo, poleMat, lampPos.length);
+  const caps = new THREE.InstancedMesh(capGeo, poleMat, lampPosInst.length);
   const m4 = new THREE.Matrix4();
-  for (let i = 0; i < lampPos.length; i++) {
-    const [x, z] = lampPos[i];
+  for (let i = 0; i < lampPosInst.length; i++) {
+    const [x, z] = lampPosInst[i];
     m4.makeTranslation(x, 3.3, z); poles.setMatrixAt(i, m4);
     m4.makeTranslation(x, 6.75, z); heads.setMatrixAt(i, m4);
     m4.makeTranslation(x, 0.25, z); bases.setMatrixAt(i, m4);
@@ -473,6 +579,7 @@ function buildFurniture() {
   }
   poles.castShadow = true;
   scene.add(poles, heads, bases, caps);
+  if (hyLampSpots.length && typeof buildHunyuanLamps === 'function') buildHunyuanLamps(hyLampSpots);
 
   // 夜间路灯点光源池
   for (let i = 0; i < 6; i++) {
@@ -483,7 +590,7 @@ function buildFurniture() {
   }
 
   // 行道树位置
-  for (let x = -273; x <= 286; x += 26) { TREES.push([x, -10.6, 1.0, true]); TREES.push([x, 10.6, 1.0, true]); }
+  for (let x = -273; x <= 286; x += 26) { if (x===13 || x===39) continue; TREES.push([x, -10.6, 1.0, true]); TREES.push([x, 10.6, 1.0, true]); }
   // 故宫内
   [[168, 108], [236, 110], [170, 190], [236, 188], [128, 110], [128, 222], [60, 116], [60, 218], [56, 188], [160, 236]].forEach(p => TREES.push([p[0], p[1], rr(1.0, 1.35), false]));
   // 大帅府内
@@ -494,7 +601,7 @@ function buildFurniture() {
   buildTrees();
   buildBenches(lampPos);
   buildBollards();
-  buildPopsicleStatue();
+  if (!(typeof HY3D !== 'undefined' && HY3D['statue'] && typeof buildHunyuanStatue === 'function' && buildHunyuanStatue(-21, 8.2))) buildPopsicleStatue();
 
   // 花坛（中街行道树）
   const planterGeo = new THREE.BoxGeometry(2.3, 0.55, 2.3);
@@ -508,7 +615,7 @@ function buildFurniture() {
   // 横跨中街的红灯笼串（挂在两侧路灯之间）+ 吊索
   const ropeItems = [];
   for (let x = -286; x <= 286; x += 26) {
-    if (Math.abs(x + 102) < 4) continue;   // 避开牌坊
+    if (Math.abs(x + 102) < 4 || Math.abs(x + 125) < 9 || x===0 || x===26) continue;   // 避开牌坊和以纯大屏视线
     for (let k = -3; k <= 3; k++) LANTERNS.push([x, 6.06 - (1 - Math.abs(k) / 3) * 0.2, k * 2.35]);
     ropeItems.push({ x, y: 6.66, z: 0, w: 0.035, h: 0.035, d: 25.0 });
   }
@@ -558,6 +665,23 @@ function buildBenches(lampPos) {
     const [x, z, side] = lampPos[i];
     if (Math.abs(z) > 12.9 || Math.abs(z) < 11.9) continue;
     if (i % 4 === 1) spots.push([x, z - side * 0.0]);
+  }
+  // 优先使用 Poly Haven 实拍长椅模型（CC0）
+  if (typeof POLY_MODELS !== 'undefined' && POLY_MODELS['painted_wooden_bench']) {
+    const bb = polyBBox(POLY_MODELS['painted_wooden_bench']);
+    const lenH = Math.max(bb.size.x, bb.size.z);
+    const sc = lenH > 0 ? 1.95 / lenH : 1;
+    const alongX = bb.size.x >= bb.size.z;
+    spots.forEach(([x, z]) => {
+      const m = polyClone('painted_wooden_bench');
+      if (!m) return;
+      const zz = z > 0 ? z - 1.6 : z + 1.6;
+      m.scale.setScalar(sc);
+      m.position.set(x, -bb.box.min.y * sc, zz);
+      m.rotation.y = (alongX ? 0 : Math.PI / 2) + (z > 0 ? Math.PI : 0);
+      scene.add(m);
+    });
+    return;
   }
   const seatGeo = new THREE.BoxGeometry(2.2, 0.14, 0.62);
   const wood = new THREE.MeshStandardMaterial({ color: 0x7a5233, roughness: 0.75 });

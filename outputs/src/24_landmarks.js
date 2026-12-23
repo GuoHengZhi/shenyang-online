@@ -161,16 +161,18 @@ function buildPalace() {
   addPlaque('后宰门', 142, 5.35, Z0 - 0.72, 3.6, Math.PI);
   addPlaque('后宰门', 142, 5.35, Z0 + 0.72, 3.6, 0);
 
-  // 大清门（南门，可穿行）
-  for (const [a, b] of [[130, 139], [145, 154]]) {
-    const blk = new THREE.Mesh(new THREE.BoxGeometry(9, 7.4, 8), MAT.palaceWall);
-    blk.position.set((a + b) / 2, 3.7, Z1); blk.castShadow = true; blk.receiveShadow = true; scene.add(blk);
-    addBoxColliderRect(a, b, Z1 - 4, Z1 + 4, 7.4);
+  // 大清门（南门）：优先用混元生3D 宫门模型，否则用程序化版本
+  if (!(typeof HY3D !== 'undefined' && HY3D['palacegate'] && buildHunyuanPalaceGate(142, Z1))) {
+    for (const [a, b] of [[130, 139], [145, 154]]) {
+      const blk = new THREE.Mesh(new THREE.BoxGeometry(9, 7.4, 8), MAT.palaceWall);
+      blk.position.set((a + b) / 2, 3.7, Z1); blk.castShadow = true; blk.receiveShadow = true; scene.add(blk);
+      addBoxColliderRect(a, b, Z1 - 4, Z1 + 4, 7.4);
+    }
+    const dqmRoof = makeHipRoof(28, 11.5, 3.5, 0.72, MAT.roofYellow);
+    dqmRoof.position.set(142, 7.4, Z1); scene.add(dqmRoof);
+    addPlaque('大清门', 142, 6.4, Z1 + 4.3, 4.2, 0);
+    addPlaque('大清门', 142, 6.4, Z1 - 4.3, 4.2, Math.PI);
   }
-  const dqmRoof = makeHipRoof(28, 11.5, 3.5, 0.72, MAT.roofYellow);
-  dqmRoof.position.set(142, 7.4, Z1); scene.add(dqmRoof);
-  addPlaque('大清门', 142, 6.4, Z1 + 4.3, 4.2, 0);
-  addPlaque('大清门', 142, 6.4, Z1 - 4.3, 4.2, Math.PI);
 
   // 崇政殿
   {
@@ -228,6 +230,7 @@ function buildPalace() {
 
   // 东西配殿
   for (const [px, pz, w, d] of [[142, 118, 16, 8], [142, 198, 18, 8]]) {
+    if (pz === 198 && typeof HY3D !== 'undefined' && HY3D['palace'] && buildHunyuanPalace(px, pz)) continue;
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, 5.6, d), MAT.palaceWall);
     body.position.set(px, 2.8, pz); body.castShadow = true; body.receiveShadow = true; scene.add(body);
     const roof = makeHipRoof(w + 3.5, d + 3.5, 2.8, 0.7, MAT.roofYellow); roof.position.set(px, 5.6, pz); scene.add(roof);
@@ -235,7 +238,7 @@ function buildPalace() {
   }
 
   // 大政殿 + 十王亭
-  buildDazhengHall(202, 150);
+  if (!(typeof HY3D !== 'undefined' && HY3D['dazheng'] && buildHunyuanDazheng(202, 150))) buildDazhengHall(202, 150);
   for (const px of [176, 228]) for (const pz of [122, 136, 164, 178]) buildPavilion(px, pz);
 }
 
@@ -340,49 +343,33 @@ function buildMarshalMansion() {
   }
 }
 
-/* ---------- 中街牌坊 ---------- */
+/* ---------- 中街牌坊（对照实拍：红柱金箍 + 红底金边额枋 + 红底金字“中街”匾额 + 顶部金色二龙戏珠） ---------- */
 function buildArch(x) {
-  const g = new THREE.Group();
-  const zs = [-10.2, -3.6, 3.6, 10.2];
-  for (const z of zs) {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, 1.3, 8), MAT.stoneWhite);
-    base.position.set(x, 0.65, z); base.castShadow = true; base.receiveShadow = true; g.add(base);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.52, 9.6, 12), MAT.pillarRed);
-    col.position.set(x, 1.3 + 4.8, z); col.castShadow = true; g.add(col);
-    addCircleCollider(x, z, 1.15);
+  const {box,paint,panel,photo,mesh,finish}=streetKit('中街牌坊',x,0,Math.PI/2);
+  const red=paint(0x980316,.72), gold=paint(0xffab25,1.1);
+  const pillar=photo('pillar',.9);
+  const lintel=photo('lintel',1.25),beam=photo('beam',1.25),plaque=photo('gate',1.32),carving=photo('gold',1.1);
+  for(const s of [-1,1]){
+    box(red,s*8.65,7,0,1.86,14,1.77);
+    box(MAT.stoneDark,s*8.65,.86,0,2.08,1.72,2.08);
+    for(const y of [.2,1.57,13.96]) box(gold,s*8.65,y,0,2.1,.15,2.1);
+    addBoxCollider(x,-s*8.65,2.1,2.1,14);
+    for(const y of [9.94,12.65]) box(red,0,y,s*.25,15.55,1.16,.5);
+    for (const end of [-1,1]) panel(pillar,end*8.65,7.82,s*.9,1.85,12.16,s<0?Math.PI:0);
+    panel(lintel,0,12.65,s*.53,15.56,1.17,s<0?Math.PI:0);
+    panel(beam,0,9.94,s*.53,15.56,1.17,s<0?Math.PI:0);
+    panel(plaque,0,11.29,s*.63,5.35,1.56,s<0?Math.PI:0);
+    for(const end of [-1,1]) panel(carving,end*6.59,11.29,s*.55,2.32,1.56,s<0?Math.PI:0);
   }
-  const paint = new THREE.MeshStandardMaterial({ color: 0x1f4f66, roughness: 0.5, metalness: 0.1 });
-  const beam1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 23.6), paint);
-  beam1.position.set(x, 7.7, 0); beam1.castShadow = true; g.add(beam1);
-  const beam2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.7, 23.6), paint);
-  beam2.position.set(x, 9.15, 0); beam2.castShadow = true; g.add(beam2);
-  // 彩画金线
-  for (const yy of [7.2, 8.2, 8.85, 9.45]) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.12, 23.7), MAT.gold);
-    strip.position.set(x, yy, 0); g.add(strip);
+  box(red,0,11.29,0,5.35,1.57,1.21);
+  for(const s of [-1,1]) box(gold,s*6.59,11.29,0,2.32,1.56,1.04);
+  for(let i=-4;i<=4;i++) {
+    const a=mesh(new THREE.SphereGeometry(.64,14,8),gold,i*.48,13.21,0);
+    a.scale.set(1,1.39-.24*Math.abs(i),.74);
   }
-  // 侧间雀替横梁
-  for (const zz of [-6.9, 6.9]) {
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 6.4), paint);
-    tie.position.set(x, 6.1, zz); g.add(tie);
-    const gold = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 6.5), MAT.gold);
-    gold.position.set(x, 6.1, zz); g.add(gold);
-  }
-  // 三重楼顶
-  const rMid = makeHipRoof(11.2, 3.2, 1.9, 0.72, MAT.roofGreen); rMid.rotation.y = Math.PI / 2; rMid.position.set(x, 9.55, 0); g.add(rMid);
-  for (const zz of [-6.9, 6.9]) {
-    const rSide = makeHipRoof(7.4, 2.6, 1.45, 0.72, MAT.roofGreen); rSide.rotation.y = Math.PI / 2; rSide.position.set(x, 9.55, zz); g.add(rSide);
-  }
-  // 匾额
-  const bk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.9, 4.9), MAT.plaqueBack);
-  bk.position.set(x, 8.42, 0); g.add(bk);
-  addPlaque('中街', x + 0.56, 8.42, 0, 4.4, Math.PI / 2);
-  addPlaque('中街', x - 0.56, 8.42, 0, 4.4, -Math.PI / 2);
-  scene.add(g);
-  mapData.landmarks.push({ type: 'dot', x, z: 0, color: '#ffd166', label: '中街牌坊' });
+  finish();mapData.landmarks.push({type:'dot',x,z:0,color:'#ffd166',label:'中街牌坊'});
 }
 
-/* ---------- 怀远门（盛京古城西门，沈阳路西端） ---------- */
 function buildHuaiyuanGate() {
   const gx = -388, gz = 75;
   const mk = (x1, x2, z1, z2, y1, y2, mat) => {
