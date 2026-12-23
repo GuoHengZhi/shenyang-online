@@ -10639,7 +10639,7 @@ function updatePlayerOnFoot(dt, input, camYaw) {
   }
   const len = Math.hypot(ix, iz);
   const sprint = input.sprint && len > 0;
-  const maxSpd = sprint ? 6.6 : 3.35;
+  const maxSpd = sprint ? 6.6 : 4.0;
   if (len > 0) {
     ix /= len; iz /= len;
     const tx = (fwdX * iz + rightX * ix) * maxSpd;
