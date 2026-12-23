@@ -153,6 +153,7 @@ function buildSky() {
 }
 
 /* ---------- 环境反射（让车漆 / 玻璃有质感） ---------- */
+let envTarget;
 function buildEnvMap() {
   // 优先使用 Poly Haven 实拍 HDRI 天空做环境反射（玻璃 / 车漆 / 金属反光）
   if (typeof HDRI_TEX !== 'undefined' && HDRI_TEX) {
@@ -160,6 +161,8 @@ function buildEnvMap() {
       const pm = new THREE.PMREMGenerator(renderer);
       HDRI_TEX.mapping = THREE.EquirectangularReflectionMapping;
       const envRT = pm.fromEquirectangular(HDRI_TEX);
+      if (envTarget) envTarget.dispose();
+      envTarget = envRT;
       scene.environment = envRT.texture;
       pm.dispose();
       return;
@@ -179,6 +182,7 @@ function buildEnvMap() {
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const rt = pmrem.fromScene(envScene, 0.04);
+    envTarget = rt;
     scene.environment = rt.texture;
     pmrem.dispose();
   } catch (e) { console.warn('PMREM env failed', e); }
@@ -599,7 +603,7 @@ function buildFurniture() {
   for (let x = -290; x <= 290; x += 44) { if (Math.abs(x + 125) > 12 && Math.abs(x - 12) > 12) { TREES.push([x, 64.2, 0.85, false]); TREES.push([x, 85.8, 0.85, false]); } }
 
   buildTrees();
-  buildBenches(lampPos);
+  benchLocations = lampPos;
   buildBollards();
   if (!(typeof HY3D !== 'undefined' && HY3D['statue'] && typeof buildHunyuanStatue === 'function' && buildHunyuanStatue(-21, 8.2))) buildPopsicleStatue();
 
@@ -659,6 +663,7 @@ function buildTrees() {
   scene.add(trunks, leaves);
 }
 
+let benchLocations = [];
 function buildBenches(lampPos) {
   const spots = [];
   for (let i = 1; i < lampPos.length; i += 2) {
@@ -876,7 +881,7 @@ function updateEnvironment(dt) {
 /* 收集参与环境反射的材质，夜晚统一减弱 envMapIntensity */
 let envMats = [], _lastEnvK = 1;
 function collectEnvMats() {
-  envMats = []; _lastEnvK = 1;
+  // 分区补建时只追加新材质，保留已收集的环境反射。
   scene.traverse(o => {
     if (!o.isMesh) return;
     const ms = Array.isArray(o.material) ? o.material : [o.material];
@@ -884,6 +889,7 @@ function collectEnvMats() {
       if (m && m.envMapIntensity !== undefined && m.userData._envBase === undefined) {
         m.userData._envBase = m.envMapIntensity;
         envMats.push(m);
+        m.envMapIntensity *= _lastEnvK;
       }
     }
   });

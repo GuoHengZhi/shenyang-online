@@ -5,6 +5,28 @@
  * ============================================================ */
 const POLY_MODELS = {};
 
+// 网站的 connect-src 限制了 data: 请求。将单缓冲模型交给 GLTFLoader 直接解析，
+// 图片通过 TextureLoader 按 img-src 加载，避免额外的网络请求。
+function embeddedModel(id, json) {
+  const doc = JSON.parse(json);
+  const buffer = doc.buffers[0];
+  const binary = atob(MODEL_ASSETS[id + '/' + buffer.uri].b);
+  delete buffer.uri;
+  const text = new TextEncoder().encode(JSON.stringify(doc));
+  const jsonSize = (text.length + 3) & ~3;
+  const binSize = (binary.length + 3) & ~3;
+  const bytes = new Uint8Array(28 + jsonSize + binSize);
+  const view = new DataView(bytes.buffer);
+  // GLB 2.0 文件头、JSON 块和 BIN 块，均按 4 字节对齐。
+  [0x46546c67, 2, bytes.length, jsonSize, 0x4e4f534a].forEach((v,i) => view.setUint32(i*4,v,true));
+  bytes.fill(32,20,20+jsonSize);
+  bytes.set(text,20);
+  view.setUint32(20+jsonSize,binSize,true);
+  view.setUint32(24+jsonSize,0x004e4942,true);
+  for (let i=0; i<binary.length; i++) bytes[28+jsonSize+i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
 function initPolyModels() {
   return new Promise((resolve) => {
     if (typeof THREE.GLTFLoader !== 'function' || typeof MODEL_ASSETS === 'undefined' || typeof MODEL_MANIFEST === 'undefined') { resolve(); return; }
@@ -14,6 +36,7 @@ function initPolyModels() {
       const a = MODEL_ASSETS[key];
       return a ? ('data:' + a.m + ';base64,' + a.b) : url;
     });
+    manager.addHandler(/\.jpe?g$/i, new THREE.TextureLoader(manager));
     const loader = new THREE.GLTFLoader(manager);
     const ids = Object.keys(MODEL_MANIFEST);
     if (!ids.length) { resolve(); return; }
@@ -24,7 +47,7 @@ function initPolyModels() {
         const main = MODEL_ASSETS[id + '/' + MODEL_MANIFEST[id]];
         if (!main) { done(); continue; }
         const json = atob(main.b);
-        loader.parse(json, 'polyhaven://' + id + '/', (gltf) => {
+        loader.parse(embeddedModel(id, json), 'polyhaven://' + id + '/', (gltf) => {
           POLY_MODELS[id] = gltf.scene;
           done();
         }, (err) => { console.warn('PolyHaven model parse failed: ' + id, err); done(); });

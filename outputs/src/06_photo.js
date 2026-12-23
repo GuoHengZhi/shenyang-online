@@ -6,30 +6,30 @@
 const PHOTO_IMG = {};
 let HDRI_TEX = null;
 
-function loadPhotoAssets() {
+function loadPhotoAssets(street = STREET_PHOTOS, photos = PHOTO_ASSETS, hdr = HDRI_HDR_B64) {
   const jobs = [];
-  for (const [name, url] of Object.entries(STREET_PHOTOS)) {
-    jobs.push(new Promise(resolve => {
+  for (const [name, url] of Object.entries(street)) {
+    jobs.push(new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => { PHOTO_IMG[name] = img; resolve(); };
-      img.onerror = () => resolve();
+      img.onerror = () => reject(new Error("街景贴图解码失败 " + name));
       img.src = url;
     }));
   }
   if (typeof PHOTO_ASSETS !== 'undefined') {
-    for (const k of Object.keys(PHOTO_ASSETS)) {
+    for (const k of Object.keys(photos)) {
       jobs.push(new Promise((res) => {
         const img = new Image();
         img.onload = () => { PHOTO_IMG[k] = img; res(); };
         img.onerror = () => { res(); };
-        img.src = 'data:image/jpeg;base64,' + PHOTO_ASSETS[k];
+        img.src = 'data:image/jpeg;base64,' + photos[k];
       }));
     }
   }
-  if (typeof HDRI_HDR_B64 !== 'undefined' && HDRI_HDR_B64 && typeof THREE.RGBELoader === 'function') {
+  if (typeof HDRI_HDR_B64 !== 'undefined' && hdr && typeof THREE.RGBELoader === 'function') {
     jobs.push(new Promise((res) => {
       try {
-        const bin = atob(HDRI_HDR_B64);
+        const bin = atob(hdr);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
         // r147 的 RGBELoader.parse(buffer) 直接返回 texData（不同步回调）

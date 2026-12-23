@@ -1020,7 +1020,7 @@ function loop(now) {
 /* ============================================================
  *  启动
  * ============================================================ */
-function boot() {
+async function boot() {
   ui.game = $('game'); ui.hud = $('hud'); ui.overlay = $('overlay');
   ui.clock = $('clock'); ui.daynight = $('daynight'); ui.money = $('money'); ui.loc = $('loc');
   ui.prompt = $('prompt'); ui.toasts = $('toasts'); ui.hitflash = $('hitflash');
@@ -1029,29 +1029,17 @@ function boot() {
   ui.bigmap = $('bigmap'); ui.mapOverlay = $('map-overlay');
   ui.mTitle = $('m-title'); ui.mDesc = $('m-desc'); ui.mDist = $('m-dist');
 
-  initEngine(ui.game);
-  initSharedMaterials();
-  buildGround();
-  buildSnowfall();
-  buildRoads();
-  buildFurniture();
-  buildCafeTables();
-  buildCoveredCars();
-  buildShops();
-  buildMalls();
-  buildSouthBlocks();
-  buildStreetExtras();
-  buildLandmarks();
-  build3DScreen();
-  buildLanterns();
-  initPlayer();
-  spawnNPCs();
-  spawnTraffic();
-  spawnParkedCars();
-  buildStaticMap();
-  ensureBeacon();
-  collectEnvMats();
-  setupInput();
+  await buildSteps([
+    ['街道路面', () => { initEngine(ui.game); initSharedMaterials(); buildGround(); buildSnowfall(); buildRoads(); }],
+    ['以纯大屏与圣诞树', build3DScreen],
+    ['中街核心商铺', () => buildShops('center')],
+    ['路灯与牌坊', () => { buildFurniture(); buildStreetArches(); buildLanterns(); }],
+    ['人物与车辆', () => { initPlayer(); spawnNPCs(); spawnTraffic(); spawnParkedCars(); }],
+    ['地图与首帧', () => {
+      buildStaticMap(); ensureBeacon(); collectEnvMats(); setupInput();
+      updateEnvironment(0); menuCamera(0); renderStreet(0);
+    }]
+  ]);
 
   updateEnvironment(0.001);
   // 调试 / 自动化测试钩子（也方便玩家在控制台里玩）
@@ -1077,16 +1065,18 @@ function boot() {
   requestAnimationFrame(loop);
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  // 让“加载中”先绘制出来，再开始加载模型、建城
-  setTimeout(() => {
-    Promise.all([initPolyModels(), loadPhotoAssets(), loadHunyuanModels()]).then(() => {
-      try { boot(); }
-      catch (err) {
-        console.error(err);
-        const ov = document.getElementById('overlay');
-        if (ov) ov.innerHTML = `<div class="panel"><div class="logo-cn small">加载失败</div><p class="intro">${String(err && err.message || err)}</p><p class="intro">请使用支持 WebGL 的现代浏览器（Chrome / Edge）打开。</p></div>`;
-      }
-    });
-  }, 60);
+window.addEventListener('DOMContentLoaded', async () => {
+  try {
+    await loadCenter();
+    await boot();
+  } catch (error) {
+    console.error(error);
+    showLoadError(error);
+    return;
+  }
+  await nextPaint();
+  loadDistricts().catch(error => {
+    console.error(error);
+    backgroundStatus('部分街区加载失败，请刷新重试');
+  });
 });

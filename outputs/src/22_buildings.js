@@ -563,7 +563,7 @@ function buildStreetExtras() {
 /* ============================================================
  *  中街两侧商铺
  * ============================================================ */
-function buildShops() {
+function buildShops(region) {
   // key 对应 assets/hunyuan3d/<key>/ 的混元生3D模型；模型存在时整栋替换为 AI 生成建筑（否则用程序化立面）
   const N = [ // 北侧（面向 +z）
     { key: 'shangyecheng', x0: -302, x1: -252, name: '中街商业城', sub: 'SHENYANG COMMERCIAL CITY', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, led: true, major: true },
@@ -581,6 +581,11 @@ function buildShops() {
     { key: 'hukuizhang', x0: 262, x1: 310, name: '胡魁章笔墨庄', sub: '', h: 16, style: 'brickOld', variant: 2, signStyle: 'black', signType: 'plaque', plaqueText: '胡魁章笔墨庄', eaveTile: 'grey' },
   ];
   for (const s of N) {
+    const zone = s.x1 <= -74 ? 'west' : s.x0 >= 66 ? 'east' : 'center';
+    if (zone !== region) {
+      if (region === 'center') reserveShop(zone, s, -29.5);
+      continue;
+    }
     if (typeof HY3D !== 'undefined' && s.key && HY3D[s.key] && typeof buildHunyuanBuilding === 'function' && buildHunyuanBuilding(s.key, s.x0, s.x1, -45, -14, 'z+')) continue;
     if (s.name === '马家烧麦' && typeof HY3D !== 'undefined' && HY3D['shopfront'] && buildHunyuanShop()) continue;
     addCommercial(Object.assign({ z0: -45, z1: -14, face: 'z+' }, s));
@@ -602,9 +607,16 @@ function buildShops() {
     { x0: 268, x1: 310, name: '中街地铁站', sub: '地铁1号线', h: 13, style: 'glass', variant: 2, signStyle: 'blue', major: true },
   ];
   for (const s of S) {
+    const zone = s.x1 <= -74 ? 'west' : s.x0 >= 66 ? 'east' : 'center';
+    if (zone !== region) {
+      if (region === 'center') reserveShop(zone, s, 29.5);
+      continue;
+    }
     if (typeof HY3D !== 'undefined' && s.key && HY3D[s.key] && typeof buildHunyuanBuilding === 'function' && buildHunyuanBuilding(s.key, s.x0, s.x1, 14, 45, 'z-')) continue;
     addCommercial(Object.assign({ z0: 14, z1: 45, face: 'z-' }, s));
   }
+  if (region === 'east') buildSubwayEntrance();
+  if (region !== 'center') return;
   // 刘老根大舞台临街侧墙的红色镂空字幕。
   const theater=streetKit('刘老根大舞台侧幕',-1.92,29.5,Math.PI/2);
   theater.panel(theater.photo('theater',.65),0,10,0,30,12);
@@ -615,7 +627,6 @@ function buildShops() {
   buildDumplingHouse();
   buildPinkStore();
   build700CCStore();
-  buildSubwayEntrance();
 }
 
 /* ---------- 中街地铁站出入口（对照实拍：玻璃雨棚 + 黄色「中街」灯箱 + 红色「沈阳地铁」顶带） ---------- */

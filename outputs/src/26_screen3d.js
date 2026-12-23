@@ -150,6 +150,186 @@ function buildYishion(display) {
   buildChristmasTree();
 }
 
+function christmasDisplay() {
+  const scene=new THREE.Scene(), eye=new THREE.PerspectiveCamera();
+  const card=makeCanvas(1100,430), c=card.getContext('2d');
+  const glow=c.createRadialGradient(775,186,10,680,215,620);
+  glow.addColorStop(0,'#1b997b'); glow.addColorStop(.58,'#055047'); glow.addColorStop(1,'#001823');
+  c.fillStyle=glow; c.fillRect(0,0,1100,430);
+  // 内收的橱窗和金边提供固定的深度参照。
+  for(const [inset,color,width] of [[24,'#02181c',48],[46,'#ffc46c',3],[60,'#fff0ba',1]]) {
+    c.strokeStyle=color; c.lineWidth=width;
+    c.strokeRect(inset,inset,1100-2*inset,430-2*inset);
+  }
+  for(let i=0;i<180;i++){
+    const x=64+(i*337)%974,y=66+(i*i*37)%298;
+    c.fillStyle=i%3?'#ffedbc55':'#ffffffbb';
+    c.beginPath(); c.arc(x,y,1+i%4*.55,0,Math.PI*2); c.fill();
+  }
+  c.textAlign='center';
+  function lettering(word,y,size,width) {
+    c.font='bold '+size+'px Georgia, serif';
+    const gold=c.createLinearGradient(0,y-size*.8,0,y);
+    ['#ffcb61','#fffce0','#ffdc82','#fff9ce'].forEach((v,i)=>gold.addColorStop(i/3,v));
+    for(let j=7;j>=0;j--){
+      c.fillStyle=j?'#914113':gold;
+      c.fillText(word,363+j*.35,y+j,width);
+    }
+  }
+  lettering('MERRY',191,139,488);
+  lettering('CHRISTMAS',292,99,561);
+  c.fillStyle='#ffe5ac'; c.font='bold 22px Georgia'; c.fillText('✦    S H E N Y A N G    ✦',363,343);
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(1100,430),
+    new THREE.MeshBasicMaterial({map:ctex(card,{repeat:false}),toneMapped:false}));
+  scene.add(back);
+  const gift=new THREE.Group();
+  scene.add(gift,new THREE.HemisphereLight(0xfff6f4,0xffc4a0,.72));
+  const key=new THREE.DirectionalLight(0xfff4db,1.15);
+  key.position.set(-4,7,5); scene.add(key);
+  const red=new THREE.MeshPhongMaterial({color:0xc50925,specular:0xff8192,shininess:35});
+  const gold=new THREE.MeshPhongMaterial({color:0xffb72e,specular:0xfff6bf,shininess:18});
+  function piece(parent,geo,mat,x,y,z){
+    const obj=new THREE.Mesh(geo,mat);
+    obj.position.set(x,y,z); parent.add(obj); return obj;
+  }
+  function parcel(w,h,y){
+    piece(gift,new THREE.BoxGeometry(w,h,w),red,0,y,0);
+    piece(gift,new THREE.BoxGeometry(29,h+1,w+2),gold,0,y,0);
+    piece(gift,new THREE.BoxGeometry(w+2,h+1,29),gold,0,y,0);
+  }
+  parcel(154,123,-26); parcel(166,31,51);
+  for(const side of [-1,1]){
+    const loop=new THREE.CatmullRomCurve3([[0,72,0],[side*50,111,-7],[side*66,85,0],[side*42,73,6],[0,72,0]]
+      .map(p=>new THREE.Vector3(...p)));
+    piece(gift,new THREE.TubeGeometry(loop,36,8,10,false),gold,0,0,0).scale.z=1.6;
+  }
+  piece(gift,new THREE.SphereGeometry(16,24,16),gold,0,77,0);
+  const shape=new THREE.Shape();
+  for(let i=0;i<10;i++){
+    const r=i%2?10:21,a=i*Math.PI/5;
+    shape[i?'lineTo':'moveTo'](r*Math.sin(a),r*Math.cos(a));
+  }
+  shape.closePath();
+  const star=new THREE.ExtrudeGeometry(shape,{depth:5,bevelThickness:3,bevelSize:2,bevelSegments:3});
+  const stars=[[-484,151],[138,133],[448,-112],[101,-153],[412,164]]
+    .map(([x,y])=>piece(scene,star,gold,x,y,25));
+  const starsY=stars.map(o=>o.position.y);
+  const flakes=new THREE.BufferGeometry(), coords=new THREE.BufferAttribute(new Float32Array(120*3),3);
+  flakes.setAttribute('position',coords);
+  const snow=new THREE.Points(flakes,new THREE.PointsMaterial({size:3.2,sizeAttenuation:false,color:0xfffefa}));
+  snow.frustumCulled=false; scene.add(snow);
+  return {scene,eye,animate(t){
+    // 非对称视锥让屏面保持贴合，凸出的物体随街上观察位置产生视差。
+    const dx=camera.position.x-29,dz=camera.position.z+19;
+    const x=clamp((dx+dz)*9,-140,140), y=clamp((camera.position.y-13)*6,-90,80);
+    eye.position.set(x,y,900);
+    eye.projectionMatrix.makePerspective((-550-x)/900,(550-x)/900,(215-y)/900,(-215-y)/900,1,1600);
+    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    const pop=(1-Math.cos(t*Math.PI/2))*.5;
+    gift.position.set(257-56*pop,-38+12*Math.sin(t*3),135+170*pop);
+    gift.rotation.set(.24+.11*pop,t*.79,-.12*Math.sin(t*1.57));
+    stars.forEach((o,i)=>{
+      o.rotation.y=t*2+i; o.position.y=starsY[i]+10*Math.sin(t*2+i);
+    });
+    for(let i=0;i<coords.count;i++) coords.setXYZ(i,(i*733)%1100-550+11*Math.sin(i+t),215-(i*163+t*(26+i%35))%430,15+i%7*30);
+    coords.needsUpdate=true;
+  }};
+}
+
+function christmasDisplay() {
+  const scene=new THREE.Scene(), eye=new THREE.PerspectiveCamera();
+  const card=makeCanvas(1100,430), c=card.getContext('2d');
+  const glow=c.createRadialGradient(775,186,10,680,215,620);
+  glow.addColorStop(0,'#1b997b'); glow.addColorStop(.58,'#055047'); glow.addColorStop(1,'#001823');
+  c.fillStyle=glow; c.fillRect(0,0,1100,430);
+  // 内收的橱窗和金边提供固定的深度参照。
+  for(const [inset,color,width] of [[24,'#02181c',48],[46,'#ffc46c',3],[60,'#fff0ba',1]]) {
+    c.strokeStyle=color; c.lineWidth=width;
+    c.strokeRect(inset,inset,1100-2*inset,430-2*inset);
+  }
+  for(let i=0;i<180;i++){
+    const x=64+(i*337)%974,y=66+(i*i*37)%298;
+    c.fillStyle=i%3?'#ffedbc55':'#ffffffbb';
+    c.beginPath(); c.arc(x,y,1+i%4*.55,0,Math.PI*2); c.fill();
+  }
+  c.textAlign='center';
+  function lettering(word,y,size,width) {
+    c.font='bold '+size+'px Georgia, serif';
+    const gold=c.createLinearGradient(0,y-size*.8,0,y);
+    ['#ffcb61','#fffce0','#ffdc82','#fff9ce'].forEach((v,i)=>gold.addColorStop(i/3,v));
+    for(let j=7;j>=0;j--){
+      c.fillStyle=j?'#914113':gold;
+      c.fillText(word,363+j*.35,y+j,width);
+    }
+  }
+  lettering('MERRY',191,139,488);
+  lettering('CHRISTMAS',292,99,561);
+  c.fillStyle='#ffe5ac'; c.font='bold 22px Georgia'; c.fillText('✦    S H E N Y A N G    ✦',363,343);
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(1100,430),
+    new THREE.MeshBasicMaterial({map:ctex(card,{repeat:false}),toneMapped:false}));
+  scene.add(back);
+  const shadow=makeCanvas(256,128), ink=shadow.getContext('2d');
+  ink.scale(1,.5);
+  const fade=ink.createRadialGradient(128,128,10,128,128,128);
+  fade.addColorStop(0,'rgba(0,10,15,.9)'); fade.addColorStop(1,'rgba(0,10,15,0)');
+  ink.fillStyle=fade; ink.fillRect(0,0,256,256);
+  const shade=piece(scene,new THREE.PlaneGeometry(360,90),
+    new THREE.MeshBasicMaterial({map:ctex(shadow,{repeat:false}),transparent:true,depthWrite:false}),280,-151,1);
+  const gift=new THREE.Group();
+  scene.add(gift,new THREE.HemisphereLight(0xfff6f4,0xffc4a0,.38));
+  const key=new THREE.DirectionalLight(0xfff4db,1.05);
+  key.position.set(-4,7,5); scene.add(key);
+  const red=new THREE.MeshPhongMaterial({color:0x99020b,specular:0xff8192,shininess:35});
+  const gold=new THREE.MeshPhongMaterial({color:0xffb72e,specular:0xfff6bf,shininess:18});
+  function piece(parent,geo,mat,x,y,z){
+    const obj=new THREE.Mesh(geo,mat);
+    obj.position.set(x,y,z); parent.add(obj); return obj;
+  }
+  function parcel(w,h,y){
+    piece(gift,new THREE.BoxGeometry(w,h,w),red,0,y,0);
+    piece(gift,new THREE.BoxGeometry(29,h+1,w+2),gold,0,y,0);
+    piece(gift,new THREE.BoxGeometry(w+2,h+1,29),gold,0,y,0);
+  }
+  parcel(154,123,-26); parcel(166,31,51);
+  for(const side of [-1,1]){
+    const loop=new THREE.CatmullRomCurve3([[0,72,0],[side*50,111,-7],[side*66,85,0],[side*42,73,6],[0,72,0]]
+      .map(p=>new THREE.Vector3(...p)));
+    piece(gift,new THREE.TubeGeometry(loop,36,8,10,false),gold,0,0,0).scale.z=1.6;
+  }
+  piece(gift,new THREE.SphereGeometry(16,24,16),gold,0,77,0);
+  const shape=new THREE.Shape();
+  for(let i=0;i<10;i++){
+    const r=i%2?10:21,a=i*Math.PI/5;
+    shape[i?'lineTo':'moveTo'](r*Math.sin(a),r*Math.cos(a));
+  }
+  shape.closePath();
+  const star=new THREE.ExtrudeGeometry(shape,{depth:5,bevelThickness:3,bevelSize:2,bevelSegments:3});
+  const stars=[[-484,151],[138,133],[448,-112],[101,-153],[412,164]]
+    .map(([x,y])=>piece(scene,star,gold,x,y,25));
+  const starsY=stars.map(o=>o.position.y);
+  const flakes=new THREE.BufferGeometry(), coords=new THREE.BufferAttribute(new Float32Array(120*3),3);
+  flakes.setAttribute('position',coords);
+  const snow=new THREE.Points(flakes,new THREE.PointsMaterial({size:3.2,sizeAttenuation:false,color:0xfffefa}));
+  snow.frustumCulled=false; scene.add(snow);
+  return {scene,eye,animate(t){
+    // 非对称视锥让屏面保持贴合，凸出的物体随街上观察位置产生视差。
+    const dx=camera.position.x-29,dz=camera.position.z+19;
+    const x=clamp((dx+dz+10)*4,-55,55), y=clamp((camera.position.y-13)*6,-90,80);
+    eye.position.set(x,y,900);
+    eye.projectionMatrix.makePerspective((-550-x)/900,(550-x)/900,(215-y)/900,(-215-y)/900,1,1600);
+    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    const pop=(1-Math.cos(t*Math.PI/2))*.5;
+    shade.scale.x=1+.32*pop; shade.material.opacity=1-.45*pop;
+    gift.position.set(240-64*pop,-23+5*Math.sin(t*3),135+170*pop);
+    gift.rotation.set(.24+.11*pop,t*Math.PI/4-Math.PI/2,-.12*Math.sin(t*1.57));
+    stars.forEach((o,i)=>{
+      o.rotation.y=t*2+i; o.position.y=starsY[i]+10*Math.sin(t*2+i);
+    });
+    for(let i=0;i<coords.count;i++) coords.setXYZ(i,(i*733)%1100-550+11*Math.sin(i+t),215-(i*163+t*(26+i%35))%430,15+i%7*30);
+    coords.needsUpdate=true;
+  }};
+}
+
 let screen3D = null;
 function build3DScreen() {
   const rt = new THREE.WebGLRenderTarget(1100,430);
@@ -201,14 +381,23 @@ function build3DScreen() {
   title.renderOrder=2;
   const bloom=layer(PHOTO_IMG.bloom,1100,430,0,0,110);
   bloom.renderOrder=3;
-  screen3D = {rt,scene:stage,cam,hero,ticker,title,bloom,t:0};
+  screen3D = {rt,scene:stage,cam,hero,ticker,title,bloom,christmas:christmasDisplay(),t:0};
 
 }
 function render3DScreen(dt) {
   const s = screen3D;
   if (!s) return;
   s.t += dt;
-  const phase = s.t % 25;
+  const cycle = s.t % 33;
+  if (cycle < 8) {
+    const show=s.christmas;
+    show.animate(cycle);
+    renderer.setRenderTarget(s.rt);
+    renderer.render(show.scene,show.eye);
+    renderer.setRenderTarget(null);
+    return;
+  }
+  const phase = cycle - 8;
   s.bloom.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : phase < 23 ? -1100 : 550*(25-phase);
   s.title.position.x = phase < 10 ? 0 : phase < 12 ? -550*(phase-10) : phase < 23 ? -1100 : 550*(25-phase);
   s.ticker.offset.x = ((phase+13) % 25) / 13;

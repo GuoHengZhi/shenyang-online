@@ -15,13 +15,13 @@ async function gunzipBase64ToText(b64) {
   return new TextDecoder().decode(bytes);
 }
 
-function loadHunyuanModels() {
+function loadHunyuanModels(models = HY3D_ASSETS, shapes = SS_ASSETS) {
   if (typeof HY3D_ASSETS === 'undefined' || typeof THREE.OBJLoader !== 'function') return Promise.resolve();
   const jobs = [];
-  for (const name of Object.keys(HY3D_ASSETS)) {
+  for (const name of Object.keys(models)) {
     jobs.push((async () => {
       try {
-        const a = HY3D_ASSETS[name];
+        const a = models[name];
         const text = a.gz ? await gunzipBase64ToText(a.obj) : new TextDecoder().decode(Uint8Array.from(atob(a.obj), c => c.charCodeAt(0)));
         const group = new THREE.OBJLoader().parse(text);
         const tex = await new Promise((res) => {
@@ -39,7 +39,7 @@ function loadHunyuanModels() {
       } catch (e) { console.warn('Hunyuan3D model load fail: ' + name, e); }
     })());
   }
-  return Promise.all(jobs).then(() => (typeof loadShapeStudioModels === 'function' ? loadShapeStudioModels() : null));
+  return Promise.all(jobs).then(() => (typeof loadShapeStudioModels === 'function' ? loadShapeStudioModels(shapes) : null));
 }
 
 /* ============================================================
@@ -96,13 +96,13 @@ function ssParseGeometry(u8) {
 // 经游戏内逐个截图核对：这些 key 的图生3D模型效果不好（残片/变形/太模糊），回退到程序化建筑
 const SS_SKIP = new Set(['bingdian', 'chuntian', 'dongbei', 'gugong', 'lengmian', 'shangyecheng', 'tianyitang', 'xinhua', 'zhoufd', 'rose', 'shenyangfandian', 'liliegui', 'laobian', 'huihuilou', 'shengjing', 'laoshanji', 'daguo', 'liulaogen']);
 
-async function loadShapeStudioModels() {
+async function loadShapeStudioModels(shapes) {
   if (typeof SS_ASSETS === 'undefined') return;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, envMapIntensity: 0.45, side: THREE.DoubleSide, color: new THREE.Color(0.85, 0.85, 0.85) });
-  for (const name of Object.keys(SS_ASSETS)) {
+  for (const name of Object.keys(shapes)) {
     if (SS_SKIP.has(name)) continue;
     try {
-      const u8 = await gunzipBase64ToBytes(SS_ASSETS[name]);
+      const u8 = await gunzipBase64ToBytes(shapes[name]);
       const geo = ssParseGeometry(u8);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = true; mesh.receiveShadow = true;

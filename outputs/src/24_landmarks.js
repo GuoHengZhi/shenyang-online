@@ -441,10 +441,7 @@ function buildHuaiyuanGate() {
   mapData.landmarks.push({ type: 'rect', x: gx, z: gz, w: 24, d: 46, color: '#7a7f88', label: '怀远门' });
 }
 
-function buildLandmarks() {
-  buildPalace();
-  buildHuaiyuanGate();
-  buildMarshalMansion();
+function buildStreetArches() {
   buildArch(-102);
   buildArch(296);
   // 中街西段小牌楼（碑）
