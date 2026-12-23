@@ -30,6 +30,7 @@ const L = {
   /* 南北向道路被东西向道路切成的区段 [z0, z1] */
   nsSegs: [[-170, -150], [-130, -66], [-54, 68], [82, 265], [285, 305]],
   SIDEWALKS: [
+    [326, 369, 12.8, 54],
     [-302, -137, -54, -12.8], [-113, -2, -54, -12.8], [26, 310, -54, -12.8],
     [-302, -137, 12.8, 54], [-113, -2, 12.8, 54], [26, 310, 12.8, 54],
     [-302, -137, -130, -66], [-113, -2, -130, -66], [26, 310, -130, -66],
@@ -540,7 +541,7 @@ function makeHipRoof(w, d, h, ridgeFrac, mat, opt) {
  * ============================================================ */
 function buildFurniture() {
   const lampPos = [];
-  for (let x = -286; x <= 286; x += 26) { if (x===26) continue; lampPos.push([x, -12.4, 1]); lampPos.push([x, 12.4, -1]); }
+  for (let x = -286; x <= 286; x += 26) { if (x===26 || x===0) continue; lampPos.push([x, -12.4, 1]); lampPos.push([x, 12.4, -1]); }
   for (let x = -300; x <= 300; x += 40) {
     lampPos.push([x, -140 - 11.6, 1]); lampPos.push([x, -140 + 11.6, -1]);
     lampPos.push([x, 275 - 11.6, 1]); lampPos.push([x, 275 + 11.6, -1]);
@@ -554,10 +555,10 @@ function buildFurniture() {
     }
   }
   lampPositions = lampPos.map(p => [p[0], 6.0, p[1]]);
-  // 混元生3D 仿古路灯：把中街中央段 8 盏换成 AI 模型（原实例化灯杆不再生成）
+  // 混元生3D 仿古路灯：把中街中央段 6 盏换成 AI 模型（原实例化灯杆不再生成）
   let hyLampSpots = [];
   if (typeof HY3D !== 'undefined' && HY3D['lamp']) {
-    for (const x of [-52, 0, 52, 104]) for (const z of [-12.4, 12.4]) hyLampSpots.push([x, z]);
+    for (const x of [-52, 52, 104]) for (const z of [-12.4, 12.4]) hyLampSpots.push([x, z]);
   }
   const lampPosInst = hyLampSpots.length ? lampPos.filter(p => !hyLampSpots.some(h => Math.abs(h[0] - p[0]) < 1 && Math.abs(h[1] - p[1]) < 1)) : lampPos;
 
@@ -594,7 +595,7 @@ function buildFurniture() {
   }
 
   // 行道树位置
-  for (let x = -273; x <= 286; x += 26) { if (x===13 || x===39) continue; TREES.push([x, -10.6, 1.0, true]); TREES.push([x, 10.6, 1.0, true]); }
+  for (let x = -273; x <= 286; x += 26) { if (x===13 || x===39 || x===-13) continue; TREES.push([x, -10.6, 1.0, true]); TREES.push([x, 10.6, 1.0, true]); }
   // 故宫内
   [[168, 108], [236, 110], [170, 190], [236, 188], [128, 110], [128, 222], [60, 116], [60, 218], [56, 188], [160, 236]].forEach(p => TREES.push([p[0], p[1], rr(1.0, 1.35), false]));
   // 大帅府内

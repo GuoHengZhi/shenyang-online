@@ -1,6 +1,6 @@
 function buildChristmasTree() {
-  const x=44, z=-5.5, radius=5.25, height=17.6;
-  const {g,mesh,paint}=streetKit('以纯门前 · 2027 圣诞树',x,z,-1.26);
+  const x=-20, z=5.5, radius=5.25, height=17.6;
+  const {g,mesh,paint}=streetKit('以纯门前 · 2027 圣诞树',x,z,Math.PI-1.26);
   const gold=new THREE.MeshBasicMaterial({color:0xffe69c,toneMapped:false});
   const red=paint(0x940e19,.24);
   for(const [y,r,h,m] of [[.55,5.48,1.05,red],[.19,5.5,.07,gold],[.96,5.51,.11,gold]]) {
@@ -59,9 +59,13 @@ function buildChristmasTree() {
 }
 
 // 正面沿朝阳街直行，再以八米半径转向步行街。按沿墙距离展开整张广告。
-const yishionCorner={x:34,z:-22};
+// 朝阳街与中街路西南角，店面朝北，屏幕转角朝东北。
+const yishionCorner={x:-10,z:22};
+function screenViewOffset() {
+  return {dx:yishionCorner.x+5-camera.position.x,dz:yishionCorner.z-3-camera.position.z};
+}
 function buildYishion(display) {
-  const {g,box,mesh,paint,panel,photo,finish}=streetKit('以纯 YISHION',yishionCorner.x,yishionCorner.z);
+  const {g,box,mesh,paint,panel,photo,finish}=streetKit('以纯 YISHION',yishionCorner.x,yishionCorner.z,Math.PI);
   const R=8, turn=R*Math.PI/2, length=14+turn+3;
   function path(d,off) {
     const a=clamp((d-14)/R,0,Math.PI/2);
@@ -141,12 +145,12 @@ function buildYishion(display) {
   const paintRed=paint(0xc92130,1.3);
   for(let i=13;i<=34;i+=3) box(paintRed,i,15,8.12,.085,10,.15);
   finish();
-  addBoxCollider(47.5,-33.5,41,23,20);
-  addBoxCollider(51,-18.5,34,7,20);
-  addBoxCollider(52.5,-14.5,31,1,20);
-  addBoxCollider(26.5,-40.5,1,9,20);
-  addCircleCollider(34,-22,7.16);
-  mapData.buildings.push({x:47,z:-29.5,w:42,d:31,color:'#805783',name:'以纯 · 3D大屏',major:true});
+  addBoxCollider(-23.5,33.5,41,23,20);
+  addBoxCollider(-27,18.5,34,7,20);
+  addBoxCollider(-28.5,14.5,31,1,20);
+  addBoxCollider(-2.5,40.5,1,9,20);
+  addCircleCollider(yishionCorner.x,yishionCorner.z,7.16);
+  mapData.buildings.push({x:-23,z:29.5,w:42,d:31,color:'#805783',name:'以纯 · 3D大屏',major:true});
   buildChristmasTree();
 }
 
@@ -220,7 +224,7 @@ function christmasDisplay() {
   snow.frustumCulled=false; scene.add(snow);
   return {scene,eye,animate(t){
     // 非对称视锥让屏面保持贴合，凸出的物体随街上观察位置产生视差。
-    const dx=camera.position.x-29,dz=camera.position.z+19;
+    const {dx,dz}=screenViewOffset();
     const x=clamp((dx+dz)*9,-140,140), y=clamp((camera.position.y-13)*6,-90,80);
     eye.position.set(x,y,900);
     eye.projectionMatrix.makePerspective((-550-x)/900,(550-x)/900,(215-y)/900,(-215-y)/900,1,1600);
@@ -313,7 +317,7 @@ function christmasDisplay() {
   snow.frustumCulled=false; scene.add(snow);
   return {scene,eye,animate(t){
     // 非对称视锥让屏面保持贴合，凸出的物体随街上观察位置产生视差。
-    const dx=camera.position.x-29,dz=camera.position.z+19;
+    const {dx,dz}=screenViewOffset();
     const x=clamp((dx+dz+10)*4,-55,55), y=clamp((camera.position.y-13)*6,-90,80);
     eye.position.set(x,y,900);
     eye.projectionMatrix.makePerspective((-550-x)/900,(550-x)/900,(215-y)/900,(-215-y)/900,1,1600);

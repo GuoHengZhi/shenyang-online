@@ -159,8 +159,8 @@ function animateHuman(h, dt, speed, opts) {
 /* ============================================================
  *  玩家
  * ============================================================ */
-// 朝阳街西侧步行区，面向以纯弧形屏。
-const screenSpawn = new THREE.Vector3(1, 0, -1);
+// 朝阳街东侧步行区，面向以纯弧形屏。
+const screenSpawn = new THREE.Vector3(23, 0, 1);
 const screenYaw = Math.atan2(yishionCorner.x - screenSpawn.x, yishionCorner.z - screenSpawn.z);
 const player = {
   pos: screenSpawn.clone(),

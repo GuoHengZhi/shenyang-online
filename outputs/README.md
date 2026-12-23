@@ -5,15 +5,17 @@
 
 ## 网站部署
 
+帽子云当前发布整个 outputs 目录。根目录 index.html 在线跳转到 deploy/index.html，本地双击跳转到 offline.html。
+
 将 `deploy/` 目录中的 index.html 和整个 assets/ 一起上传到同一级网站根目录。资源包为 gzip 压缩的二进制数据，使用静态文件方式提供，保留原始文件内容。通过 HTTP 或 HTTPS 访问，建议使用新版 Chrome 或 Edge。
 
 网站先下载中街核心区，下载进度按浏览器实际读取的包字节数显示。解码与建场景分别按完成组数和步骤显示。进入游戏后自动补全中街东段、西段、沈阳故宫和街道设施。远处商铺的临时楼体带有碰撞，加载失败时使用简化建筑。
 
-修改 src 后，在 outputs 目录运行 `node build-web.cjs` 重新生成离线与网站版本。请保留离线 index.html，构建脚本从中提取库、原始模型与贴图。
+修改 src 后，在 outputs 目录运行 `node build-web.cjs` 重新生成离线与网站版本。请保留离线 offline.html，构建脚本从中提取库、原始模型与贴图。
 
 ## 怎么玩
 
-**直接双击 `index.html`**，用 Chrome / Edge 打开即可（无需服务器、无需联网，three.js 与全部贴图/音效都已内嵌）。
+**直接双击 `offline.html`**，用 Chrome / Edge 打开即可（无需服务器、无需联网，three.js 与全部贴图/音效都已内嵌）。
 点「进入中街」开始；点击画面后鼠标会被锁定用来转视角，按 `ESC` 暂停。
 
 | 按键 | 作用 |
@@ -119,19 +121,19 @@
 
 ## 技术说明
 
-- 单文件交付：`index.html` 内嵌了 three.js r149（`lib/three.min.js`，MIT）和 `src/` 下全部游戏源码，**完全离线可运行**。
+- 单文件交付：`offline.html` 内嵌了 three.js r149（`lib/three.min.js`，MIT）和 `src/` 下全部游戏源码，**完全离线可运行**。
 - 贴图与素材来源：大部分立面/招牌/路牌/LED 屏由运行时 Canvas 程序化绘制；另内嵌了 **Poly Haven CC0 实拍贴图 12 张 + 1K HDRI 天空 + 3 个 CC0 模型**（长椅 / 户外桌椅 / 蒙车布的汽车）、
   **腾讯混元生 3D 生成的 8 个 OBJ 模型**（牌楼 / 老字号店面 / 宫殿 / 大政殿 / 大清门 / 地铁口 / 宫灯路灯 / 弧形 LED 大屏）；
   **Presidium Shape Studio（TripoSR）从实拍照片生成的 9 个顶点色模型**（轿车 / 面包车 / 冰淇淋雕塑 + 6 家店铺：亨得利、胡魁章、萃华、中和福、鸡架大王、老凤祥）；其余 3D 模型（多数建筑、车、人）为代码参数化几何体。
 - 中文招牌/匾额使用系统字体（微软雅黑 / 楷体等），Windows 下显示效果最佳。
-- 开发/二次修改：改 `src/*.js` 或 `src/style.css` 后执行 `node work/build.mjs` 重新生成 `outputs/index.html`。
+- 开发/二次修改：改 `src/*.js` 或 `src/style.css` 后执行 `node outputs/build-web.cjs` 重新生成 `outputs/offline.html`。
   调试可打开控制台使用 `window.__SY`（例如 `__SY.setTime(0.95)` 直接调到夜里、`__SY.player.pos.set(x,0,z)` 传送）。
 
 ## 目录
 
 ```
 outputs/
-  index.html        ← 成品，双击即可玩（单文件，离线）
+  offline.html        ← 成品，双击即可玩（单文件，离线）
   screenshots/      ← 自动化截图（白天开局、牌坊、大政殿、崇政殿、大青楼、怀远门、夜街、公路驾驶）
   lib/three.min.js  ← three.js r149
   src/              ← 可读源码（工具/贴图/世界/建筑/地标/车辆/人物/主程序）

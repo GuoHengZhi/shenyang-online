@@ -4,7 +4,7 @@ const {gzipSync} = require('node:zlib');
 const {createHash} = require('node:crypto');
 process.chdir(__dirname);
 const read = file => fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'');
-const source = read('index.html');
+const source = read('offline.html');
 const [header,three,gltf,model,rgb,photo,obj,hy,app] = source.split('<script>');
 if (!app || !app.includes('00_util.js')) throw Error('离线 HTML 模板不匹配');
 function variable(script,name) {
@@ -60,5 +60,5 @@ function assemble(web) {
 }
 const web = assemble(true), offline = assemble(false);
 fs.writeFileSync('deploy/index.html',web);
-fs.writeFileSync('index.html',offline);
+fs.writeFileSync('offline.html',offline);
 console.log(packs, 'HTML', Buffer.byteLength(web), 'gzip',gzipSync(web).length);

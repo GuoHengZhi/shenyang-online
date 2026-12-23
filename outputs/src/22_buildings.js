@@ -72,8 +72,69 @@ function build700CCStore() {
   mapData.buildings.push({x:65,z:0,w:9.7,d:5.5,color:'#31babc',name:'700CC',major:true});
 }
 
+// 小东路与东顺城街交会处，弧形入口朝西北。
+function buildNewMart() {
+  const {box,paint,mesh,panel,finish}=streetKit('大商新玛特',338,22,Math.PI/2);
+  const pearl=paint(0xe4e5e1,.13), steel=paint(0x334555), light=paint(0xffdda0,1.65);
+  const quarter=Math.PI/2;
+  function arc(mat,r,y,h,cap=false) {
+    mesh(new THREE.CylinderGeometry(r,r,h,32,1,!cap,quarter,quarter),mat,0,y,0);
+  }
+  box(steel,-14,16,7.5,28,32,31);
+  box(steel,4,16,11.5,8,32,23);
+  const wall=(w,n)=>customTiledMat(newMartWallTexture(),w,25,w/n,5,{roughness:.23,metalness:.32});
+  panel(wall(28,4),-14,18.5,-8.02,28,25,Math.PI);
+  panel(wall(23,3),8.02,18.5,11.5,23,25,quarter);
+  arc(wall(4*Math.PI,2),8,18.5,25);
+  panel(shopfrontMaterial(2,3),-14,2.6,-8.04,28,5.2,Math.PI);
+  panel(shopfrontMaterial(2,2),8.04,2.6,11.5,23,5.2,quarter);
+  arc(shopfrontMaterial(2,1),8,2.6,5.2);
+  function band(mat,y,h,out) {
+    box(mat,-14,y,-8-out/2,28,h,out);
+    box(mat,8+out/2,y,11.5,out,h,23);
+    arc(mat,8+out,y,h,true);
+  }
+  for(const y of [11,16,21,26]) band(pearl,y,.17,.22);
+  band(pearl,31.5,1,.36);
+  band(steel,5.59,.86,1.65);
+  band(light,5.36,.085,1.68);
+  band(pearl,5.87,.31,1.7);
+  for(let i=0;i<=8;i++){
+    const t=i*quarter/8;
+    box(pearl,8.04*Math.cos(t),2.6,-8.04*Math.sin(t),.14,5.2,.14);
+    box(light,8.85*Math.cos(t),5.12,-8.85*Math.sin(t),.32,.09,.32);
+  }
+  for(let i=1;i<=8;i++) box(pearl,-3.48*i,2.6,-8.1,.24,5.2,.34);
+  for(let i=1;i<=6;i++) box(pearl,8.1,2.6,3.8*i,.34,5.2,.24);
+  // 弧形入口的双开玻璃门沿圆弧切线排列。
+  const glass=paint(0x284058,.24);
+  for(const i of [2.5,3.5,4.5,5.5]){
+    const t=i*quarter/8;
+    function doorPart(mat,u,y,r,w,h,d) {
+      mesh(new THREE.BoxGeometry(w,h,d),mat,
+        r*Math.cos(t)+u*Math.sin(t),y,u*Math.cos(t)-r*Math.sin(t),quarter+t);
+    }
+    doorPart(glass,0,2,8.07,1.46,4,.09);
+    doorPart(steel,0,4.05,8.12,1.57,.18,.25);
+    doorPart(light,i % 2 === .5 ? .55 : -.55,1.62,8.2,.046,.86,.08);
+  }
+  const logo=emissiveSignMat(newMartLogoTexture());
+  logo.alphaTest=.35; logo.userData.emis=1.2;
+  box(pearl,-12,27.7,-8.25,16,6.25,.52);
+  panel(logo,-12,27.7,-8.53,15,5.63,Math.PI);
+  box(pearl,8.24,27.7,10,.52,6.25,15);
+  panel(logo,8.53,27.7,10,14,5.25,quarter);
+  const entry=emissiveSignMat(signTexture('大商新玛特','blue','NEW MART'));
+  mesh(new THREE.CylinderGeometry(8.15,8.15,2.4,24,1,true,quarter+.18,quarter-.36),entry,0,7.3,0);
+  finish();
+  addBoxCollider(345.5,36,31,28,32);
+  addBoxCollider(349.5,18,23,8,32);
+  addCircleCollider(338,22,8);
+  mapData.buildings.push({x:345.5,z:32,w:31,d:36,color:'#517da0',name:'大商新玛特',major:true});
+}
+
 function buildDumplingHouse() {
-  const {box,paint,photo,panel,finish}=streetKit('老边饺子馆',26,14);
+  const {box,paint,photo,panel,finish}=streetKit('老边饺子馆',66,-14,Math.PI);
   const stone=paint(0xd3cbb6), red=paint(0x971716,.2);
   box(stone,5,12,15.5,10,24,31);
   box(red,15,9.5,15.5,10,19,31);
@@ -87,9 +148,18 @@ function buildDumplingHouse() {
   box(red,15,19,15.5,10.5,.44,31.6);
   for(const y of [3.95,4.34]) box(red,10,y,-.12,20,.2,.6);
   for(const x of [0,10,19.9]) box(red,x,2,-.14,.35,4,.53);
+  // 深色窗棂和挑檐在转角形成连续的阴影。
+  const bronze=paint(0x55322a),gold=paint(0xffc65d,1.1);
+  for(let i=1;i<10;i++) box(bronze,-.15,2,3.1*i,.26,4,.12);
+  for(let i=1;i<10;i++) box(bronze,2*i,1.95,-.13,.11,3.9,.24);
+  box(bronze,-.46,4.08,15.3,1.32,.32,31.4);
+  box(gold,-1.13,4.08,15.3,.04,.07,31.4);
+  box(bronze,14.95,5.76,-.46,10.1,.28,1.42);
+  box(gold,14.95,5.76,-1.18,10.1,.075,.04);
+  for(let i=0;i<12;i++) box(red,10.2+i*.87,12.35,-.16,.085,12.7,.21);
   panel(emissiveSignMat(plaqueTexture('老边饺子馆')),14.9,4.63,-.52,9.7,2.05,Math.PI);
-  finish(); addBoxCollider(36,29.5,20,31,24);
-  mapData.buildings.push({x:36,z:29.5,w:20,d:31,color:'#a34437',name:'老边饺子馆',major:true});
+  finish(); addBoxCollider(56,-29.5,20,31,24);
+  mapData.buildings.push({x:56,z:-29.5,w:20,d:31,color:'#a34437',name:'老边饺子馆',major:true});
 }
 
 function buildIceShop() {
@@ -105,12 +175,22 @@ function buildIceShop() {
 }
 
 function buildPinkStore() {
-  const {box,mesh,paint,panel,photo,finish,g:meshParent}=streetKit('MINISO LAND',56,14,Math.PI);
+  const {box,mesh,paint,panel,photo,finish,g:meshParent}=streetKit('MINISO LAND',36,-14);
   const pink=paint(0xd59387,.26), rose=paint(0xb66154,.25), tile=paint(0x793b39,.16);
   box(pink,0,3,-15.5,20,6,31);
   box(pink,0,16,-15.8,17.6,20,27);
   panel(photo('pink',.56),0,16,-2.28,17.6,20);
+  // 朝阳街一侧也有展示橱窗，围绕转角延续粉色立面。
   const brand=photo('shop',.95);
+  panel(shopfrontMaterial(2,3),-10.04,1.88,-15.5,30.9,3.76,-Math.PI/2);
+  for(let i=0;i<=8;i++) box(rose,-10.1,1.9,-.15-3.83*i,.27,3.8,.24);
+  box(rose,-10.15,3.83,-15.5,.48,.16,31);
+  const sideGlass=facadeMaterial('glass',0,4,11,{});
+  for(const z of [-5,-11,-17,-23]) {
+    panel(sideGlass,-8.86,14,z,4,11,-Math.PI/2);
+    for(const y of [8.45,14,19.55]) box(rose,-8.92,y,z,.42,.18,4.4);
+  }
+  panel(brand,-8.91,22,-14,13,2.5,-Math.PI/2);
   for(const side of [-1,1]) {
     panel(brand,side*10.02,4.32,-6,8,1.64,side*Math.PI/2);
     for(const z of [-3,-7,-11,-15,-19,-23,-27]) box(rose,side*8.83,16,z,.31,20,.35);
@@ -129,8 +209,8 @@ function buildPinkStore() {
     const eave=mesh(new THREE.BoxGeometry(5.38,.33,1.6),tile,side*2.38,5.96,.3);
     eave.rotation.z=-side*.43;
   }
-  finish(); addBoxCollider(56,29.5,20,31,26);
-  mapData.buildings.push({x:56,z:29.5,w:20,d:31,color:'#e89a90',name:'MINISO LAND',major:true});
+  finish(); addBoxCollider(36,-29.5,20,31,26);
+  mapData.buildings.push({x:36,z:-29.5,w:20,d:31,color:'#e89a90',name:'MINISO LAND',major:true});
 }
 
 /* ============================================================
@@ -231,10 +311,7 @@ function addCommercial(o) {
   const upH1 = Math.max(1.2, h1 - groundH);
   const opt = { bayW: o.bayW, floorH: o.floorH };
   let mX, mZ;
-  if (o.customFacade === 'newmart') {
-    mX = customTiledMat(newMartWallTexture(), d, upH1, 15, 8, { roughness: 0.28, metalness: 0.35 });
-    mZ = customTiledMat(newMartWallTexture(), w, upH1, 15, 8, { roughness: 0.28, metalness: 0.35 });
-  } else if (o.customFacade === 'jiuguang') {
+  if (o.customFacade === 'jiuguang') {
     mX = customTiledMat(jiuguangWallTexture(), d, upH1, 8, 8, { roughness: 0.7, metalness: 0.12 });
     mZ = customTiledMat(jiuguangWallTexture(), w, upH1, 8, 8, { roughness: 0.7, metalness: 0.12 });
   } else if (o.customFacade === 'redcn') {
@@ -348,8 +425,7 @@ function addCommercial(o) {
 
   // ---- 招牌（真实商场用对照实拍绘制的 LOGO）----
   let signW, signH, signTex;
-  if (o.customFacade === 'newmart') { signTex = newMartLogoTexture(); signW = Math.min(faceLen * 0.45, 16); signH = signW * 0.375; }
-  else if (o.customFacade === 'jiuguang') { signTex = jiuguangLogoTex(); signW = 10; signH = 5; }
+  if (o.customFacade === 'jiuguang') { signTex = jiuguangLogoTex(); signW = 10; signH = 5; }
   else if (o.signType === 'plaque') { signTex = plaqueTexture(o.plaqueText || o.name); signW = Math.min(faceLen * 0.5, 12); signH = signW * (220 / 640); }
   else {
     signTex = signTexture(o.name, o.signStyle || 'red', o.sub || '', o.signFont);
@@ -357,18 +433,10 @@ function addCommercial(o) {
     if (signH > upH1 * 0.45) { signH = upH1 * 0.45; signW = signH * 4; }
   }
   let sy = groundH + signH / 2 + 0.3;
-  if (o.customFacade === 'newmart') sy = h - signH / 2 - 2.5;
   if (o.customFacade === 'jiuguang') sy = h - signH / 2 - 3.0;
-  const sx = cx + (o.customFacade === 'newmart' ? -6 : 0) + nx * (isZ ? 0 : (face === 'x+' ? w / 2 : -w / 2));
+  const sx = cx + nx * (isZ ? 0 : (face === 'x+' ? w / 2 : -w / 2));
   const sz = cz + nz * (isZ ? d / 2 : 0);
   const sMat = emissiveSignMat(signTex); if (o.customFacade) sMat.userData.emis = 1.5;
-  // 新玛特：弧形转角玻璃幕墙
-  if (o.customFacade === 'newmart') {
-    const R2 = 6.5, dcx = x1 - R2, dcz = z1 - R2;
-    const dm = customTiledMat(newMartWallTexture(), R2 * Math.PI / 2, h, 15, 8, { roughness: 0.28, metalness: 0.35 });
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(R2, R2, h, 22, 1, true, 0, Math.PI / 2), dm);
-    drum.position.set(dcx, h / 2, dcz); drum.castShadow = true; drum.receiveShadow = true; scene.add(drum);
-  }
   // 招牌挂在壁柱/竖肋之前（否则壁柱会把招牌文字遮掉一截）
   const sOut = (o.style === 'glass' || o.style === 'modern') ? 0.66 : 0.46;
   const sMesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), sMat);
@@ -566,10 +634,10 @@ function buildStreetExtras() {
 function buildShops(region) {
   // key 对应 assets/hunyuan3d/<key>/ 的混元生3D模型；模型存在时整栋替换为 AI 生成建筑（否则用程序化立面）
   const N = [ // 北侧（面向 +z）
-    { key: 'shangyecheng', x0: -302, x1: -252, name: '中街商业城', sub: 'SHENYANG COMMERCIAL CITY', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, led: true, major: true },
+    { x0: -302, x1: -252, name: '中街商铺', h: 19, style: 'brickOld', variant: 1, signStyle: 'gold' },
     { key: 'cuihua', x0: -252, x1: -214, name: '萃华金店', sub: '', h: 20, style: 'brickOld', variant: 0, signStyle: 'gold', signType: 'plaque', plaqueText: '萃华金店', eaveTile: 'grey' },
     { key: 'chuntian', x0: -214, x1: -176, name: '沈阳春天百货', sub: 'SPRING DEPARTMENT STORE', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, vsignStyle: 'red', led: true, major: true },
-    { x0: -176, x1: -137, name: '大商新玛特', sub: 'NEW MART', h: 32, groundH: 6.0, style: 'glass', variant: 0, signStyle: 'blue', customFacade: 'newmart', major: true },
+    { key: 'liulaogen', x0: -176, x1: -137, name: '刘老根大舞台', sub: '东北二人转', h: 22, style: 'brickOld', variant: 1, customFacade: 'redcn', signStyle: 'gold', vsign: true, vsignStyle: 'gold', eaveTile: 'yellow', major: true },
     { key: 'tianyitang', x0: -113, x1: -74, name: '天益堂药房', sub: '', h: 19, style: 'brickOld', variant: 1, customFacade: 'redcn', signStyle: 'gold', signType: 'plaque', plaqueText: '天益堂', eaveTile: 'yellow' },
     { key: 'hengdeli', x0: -74, x1: -40, name: '亨得利钟表', sub: '钟表 · 眼镜', h: 22, style: 'brickOld', variant: 0, signStyle: 'gold', clock: true, eaveTile: 'grey' },
     { key: 'gugong', x0: -22, x1: -2, name: '故宫文创', sub: '沈阳故宫', h: 15, style: 'brickOld', variant: 0, signStyle: 'red' },
@@ -577,7 +645,7 @@ function buildShops(region) {
     { key: 'huihuilou', x0: 100, x1: 140, name: '荟华楼金店', sub: '', h: 24, style: 'modern', variant: 3, signStyle: 'gold' },
     { key: 'zhonghefu', x0: 140, x1: 180, name: '中和福茶庄', sub: '', h: 17, style: 'brickOld', variant: 2, signStyle: 'gold', signType: 'plaque', plaqueText: '中和福' },
     { key: 'shengjing', x0: 180, x1: 222, name: '盛京百货', sub: '', h: 28, style: 'mall', variant: 2, signStyle: 'orange' },
-    { key: 'rose', x0: 222, x1: 262, name: '玫瑰大酒店', sub: 'ROSE HOTEL', h: 58, style: 'residential', variant: 2, signStyle: 'red', vsign: true, major: true },
+    { key: 'shangyecheng', x0: 222, x1: 262, name: '中街商业城', sub: 'SHENYANG COMMERCIAL CITY', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, led: true, major: true },
     { key: 'hukuizhang', x0: 262, x1: 310, name: '胡魁章笔墨庄', sub: '', h: 16, style: 'brickOld', variant: 2, signStyle: 'black', signType: 'plaque', plaqueText: '胡魁章笔墨庄', eaveTile: 'grey' },
   ];
   for (const s of N) {
@@ -597,8 +665,8 @@ function buildShops(region) {
     { key: 'jijia', x0: -214, x1: -176, name: '鸡架大王', sub: '烤鸡架 · 烤冷面 · 老雪', h: 16, style: 'brickOld', variant: 1, signStyle: 'orange', major: true },
     { key: 'xinhua', x0: -176, x1: -137, name: '新华书店', sub: 'XINHUA BOOKSTORE', h: 24, style: 'mall', variant: 0, signStyle: 'red' },
     { key: 'dongbei', x0: -113, x1: -72, name: '东北大药房', sub: '', h: 18, style: 'modern', variant: 0, signStyle: 'green' },
-    { key: 'lengmian', x0: -72, x1: -38, name: '西塔大冷面', sub: '', h: 18, style: 'modern', variant: 2, signStyle: 'red', vsign: true },
-    { key: 'liulaogen', x0: -38, x1: -2, name: '刘老根大舞台', sub: '东北二人转', h: 22, style: 'brickOld', variant: 1, customFacade: 'redcn', signStyle: 'gold', vsign: true, vsignStyle: 'gold', eaveTile: 'yellow', major: true },
+    { key: 'lengmian', x0: -72, x1: -44, name: '西塔大冷面', sub: '', h: 18, style: 'modern', variant: 2, signStyle: 'red', vsign: true },
+    { key: 'rose', x0: 26, x1: 66, name: '玫瑰大酒店', sub: 'ROSE HOTEL', h: 58, style: 'residential', variant: 2, signStyle: 'red', vsign: true, major: true },
     { key: 'laoshanji', x0: 66, x1: 104, name: '老山记馅饼', sub: '', h: 17, style: 'brickOld', variant: 1, signStyle: 'gold' },
     { key: 'zhoufd', x0: 104, x1: 142, name: '周大福珠宝', sub: 'CHOW TAI FOOK', h: 22, style: 'modern', variant: 3, signStyle: 'red' },
     { key: 'liliegui', x0: 142, x1: 182, name: '李连贵熏肉大饼', sub: '', h: 17, style: 'brickOld', variant: 2, signStyle: 'gold' },
@@ -615,14 +683,15 @@ function buildShops(region) {
     if (typeof HY3D !== 'undefined' && s.key && HY3D[s.key] && typeof buildHunyuanBuilding === 'function' && buildHunyuanBuilding(s.key, s.x0, s.x1, 14, 45, 'z-')) continue;
     addCommercial(Object.assign({ z0: 14, z1: 45, face: 'z-' }, s));
   }
-  if (region === 'east') buildSubwayEntrance();
+  if (region === 'west') {
+    const theater=streetKit('刘老根大舞台侧幕',-136.92,-29.5,Math.PI/2);
+    theater.panel(theater.photo('theater',.65),0,10,0,30,12);
+    const lacquer=theater.paint(0x91151c,.17);
+    for(const x of [-14.9,-7.5,0,7.5,14.9]) theater.box(lacquer,x,8,.14,.22,16,.32);
+    theater.finish();
+  }
+  if (region === 'east') { buildSubwayEntrance(); buildNewMart(); }
   if (region !== 'center') return;
-  // 刘老根大舞台临街侧墙的红色镂空字幕。
-  const theater=streetKit('刘老根大舞台侧幕',-1.92,29.5,Math.PI/2);
-  theater.panel(theater.photo('theater',.65),0,10,0,30,12);
-  const lacquer=theater.paint(0x91151c,.17);
-  for(const x of [-14.9,-7.5,0,7.5,14.9]) theater.box(lacquer,x,8,.14,.22,16,.32);
-  theater.finish();
   buildIceShop();
   buildDumplingHouse();
   buildPinkStore();
@@ -739,7 +808,7 @@ function buildSouthBlocks() {
 
   // 西侧 / 东侧远景（西侧让出沈阳路—怀远门通道）
   for (const t of [[-442, -90, 40, 44, 58, 'residential', 0], [-448, 0, 42, 46, 74, 'glass', 3], [-444, 190, 42, 46, 66, 'residential', 2], [-446, 330, 42, 44, 60, 'office', 0], [-478, 90, 44, 46, 64, 'glass', 1]]) addRawTower(t[0], t[1], t[2], t[3], t[4], t[5], t[6], {});
-  for (const t of [[366, -90, 40, 44, 64, 'office', 2], [368, 0, 42, 46, 80, 'glass', 1], [364, 90, 40, 44, 56, 'residential', 3], [368, 190, 42, 46, 70, 'residential', 1], [366, 330, 42, 44, 62, 'glass', 0]]) addRawTower(t[0], t[1], t[2], t[3], t[4], t[5], t[6], {});
+  for (const t of [[366, -90, 40, 44, 64, 'office', 2], [389, 0, 42, 46, 80, 'glass', 1], [364, 90, 40, 44, 56, 'residential', 3], [368, 190, 42, 46, 70, 'residential', 1], [366, 330, 42, 44, 62, 'glass', 0]]) addRawTower(t[0], t[1], t[2], t[3], t[4], t[5], t[6], {});
 }
 
 /* ============================================================
