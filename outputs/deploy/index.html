@@ -9618,10 +9618,10 @@ function render3DScreen(dt) {
   // 以鲜花开始滑出为零点，后续各场景的时长保持不变。
   const elapsed = cycle - 8;
   const phase = elapsed - flowerHold;
-  s.bloom.position.x = phase < 0 ? 0 : phase < 2 ? -550*phase : phase < 18 ? -1100 : 550*(20-phase);
-  s.bloom.visible = phase < 2 || phase >= 18;
-  if(s.bloom.visible) s.flowers(phase >= 18 ? phase-20 : elapsed);
-  s.title.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : phase < 18 ? -1100 : 550*(20-phase);
+  s.bloom.position.x = phase < 0 ? 0 : phase < 2 ? -550*phase : -1100;
+  s.bloom.visible = phase < 2;
+  if(s.bloom.visible) s.flowers(elapsed);
+  s.title.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : -1100;
   s.ticker.offset.x = ((phase+18) % 25) / 13;
   s.hero.position.y = -127 - 6*(1-Math.cos(s.t*1.7));
   s.hero.rotation.y = Math.sin(s.t)*0.12;
