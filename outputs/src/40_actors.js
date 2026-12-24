@@ -306,7 +306,7 @@ const NPC_PALETTES = [
 ];
 
 function spawnNPCs() {
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; i < 100; i++) {
     const pal = NPC_PALETTES[i % NPC_PALETTES.length];
     const child = i === 5 || i === 17;
     const scale = child ? 0.72 : rr(0.95, 1.05);
@@ -314,10 +314,11 @@ function spawnNPCs() {
     // 新增行人分散在全街和大屏商圈，避开出生点、圣诞树及街心店铺。
     let x, z;
     do {
-      x = i < 44 ? rr(-270, 285) : rr(-70, 84);
+      x = i < 78 ? rr(-270, 285) : rr(-70, 84);
       z = rr(-10.8, 10.8);
     } while (Math.hypot(x-screenSpawn.x,z-screenSpawn.z)<7 ||
-             Math.hypot(x+20,z-5.5)<6 || (Math.abs(x-65)<8 && Math.abs(z)<8) ||
+             Math.hypot(x+20,z-5.5)<6 || (Math.abs(x-teaStoreX)<8 && Math.abs(z)<8) ||
+             (Math.abs(x-84)<6 && Math.abs(z)<5.6) ||
              npcs.some(n=>Math.hypot(x-n.pos.x,z-n.pos.z)<1.5));
     const npc = {
       human, pos: new THREE.Vector3(x, 0, z), yaw: rr(0, TAU), state: i % 6 === 0 ? 'idle' : 'walk',
@@ -371,6 +372,7 @@ function updateNPC(npc, dt) {
       // 别走出步行街
       npc.pos.z = clamp(npc.pos.z, -11.6, 11.6);
       npc.pos.x = clamp(npc.pos.x, -290, 292);
+      if ((Math.abs(npc.pos.x-84)<6 || Math.abs(npc.pos.x-teaStoreX)<7) && Math.abs(npc.pos.z)<6) resolveCircleAABB(npc.pos,.35);
     }
     npc.human.root.position.set(npc.pos.x, npc.pos.y, npc.pos.z);
     npc.human.root.rotation.set(0, npc.yaw, 0);

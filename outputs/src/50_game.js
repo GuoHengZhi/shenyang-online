@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {};
 const input = { f: false, b: false, l: false, r: false, sprint: false, space: false, jumpEdge: false };
 let gameState = 'loading';   // loading | menu | playing | paused
-const spawnPitch = -0.16;
+const spawnPitch = -0.20, walkPitch = 0.18;
 let framingScreen = true, spawnLift = 1.24;
 let camYaw = screenYaw, camPitch = spawnPitch, camDist = 6.6, camDistCur = 6.6;
 let lookYaw = 0, lookPitch = 0, mouseIdle = 9, dragging = false, lastMouse = { x: 0, y: 0 };
@@ -235,7 +235,7 @@ function exitCar(force) {
   player.pos.y = 0; player.vy = 0; player.knockT = 0;
   player.state = 'foot'; player.car = null;
   player.human.root.visible = true;
-  player.yaw = c.yaw; camYaw = c.yaw; camPitch = 0.24; camDistCur = 6.6; mouseIdle = 9;
+  player.yaw = c.yaw; camYaw = c.yaw; camPitch = walkPitch; camDistCur = 6.6; mouseIdle = 9;
   player.vel.set(rx * 1.2, 0, rz * 1.2);
   if (!force) audio.door();
 }
@@ -364,8 +364,8 @@ function updateCamera(dt) {
   // 起步后平滑恢复跟随视角，手动转动镜头时立即交还控制。
   if (framingScreen && player.state === 'car') framingScreen = false;
   if (framingScreen && (player.speed > 0.1 || camPitch > spawnPitch)) {
-    camPitch = damp(camPitch, 0.24, 3, dt);
-    if (camPitch > 0.239) framingScreen = false;
+    camPitch = damp(camPitch, walkPitch, 3, dt);
+    if (camPitch > walkPitch - 0.001) framingScreen = false;
   }
   if (player.state === 'car' && player.car) {
     const car = player.car;

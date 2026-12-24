@@ -429,7 +429,8 @@ function render3DScreen(dt) {
   const s = screen3D;
   if (!s) return;
   s.t += dt;
-  const cycle = s.t % 33;
+  const flowerHold = 10;
+  const cycle = s.t % (8 + flowerHold + 20);
   if (cycle < 8) {
     const show=s.christmas;
     show.animate(cycle);
@@ -438,12 +439,14 @@ function render3DScreen(dt) {
     renderer.setRenderTarget(null);
     return;
   }
-  const phase = cycle - 8;
-  s.bloom.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : phase < 23 ? -1100 : 550*(25-phase);
-  s.bloom.visible = phase < 7 || phase >= 23;
-  if(s.bloom.visible) s.flowers(phase >= 23 ? phase-25 : phase);
-  s.title.position.x = phase < 10 ? 0 : phase < 12 ? -550*(phase-10) : phase < 23 ? -1100 : 550*(25-phase);
-  s.ticker.offset.x = ((phase+13) % 25) / 13;
+  // 以鲜花开始滑出为零点，后续各场景的时长保持不变。
+  const elapsed = cycle - 8;
+  const phase = elapsed - flowerHold;
+  s.bloom.position.x = phase < 0 ? 0 : phase < 2 ? -550*phase : phase < 18 ? -1100 : 550*(20-phase);
+  s.bloom.visible = phase < 2 || phase >= 18;
+  if(s.bloom.visible) s.flowers(phase >= 18 ? phase-20 : elapsed);
+  s.title.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : phase < 18 ? -1100 : 550*(20-phase);
+  s.ticker.offset.x = ((phase+18) % 25) / 13;
   s.hero.position.y = -127 - 6*(1-Math.cos(s.t*1.7));
   s.hero.rotation.y = Math.sin(s.t)*0.12;
   renderer.setRenderTarget(s.rt);

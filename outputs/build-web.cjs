@@ -34,7 +34,7 @@ function pick(table,keys) {
 if (Object.keys(street).length !== Object.values(street).filter(v=>v.startsWith('data:')).length ||
     Object.keys(street).length !== read('src/21_street_photos.js').split(';base64,').length-1) throw Error('街景贴图解析不全');
 pack('center',{street,photos:variable(photo,'PHOTO_ASSETS'),models:pick(models,['lamp']),shapes:pick(shapes,['hengdeli','statue','van','sedan'])});
-pack('east',{models:pick(models,['shopfront','subway']),shapes:pick(shapes,['zhonghefu','hukuizhang'])});
+pack('east',{models:pick(models,['subway']),shapes:pick(shapes,['zhonghefu','hukuizhang'])});
 pack('west',{models:{},shapes:pick(shapes,['cuihua','laofengxiang','jijia'])});
 pack('palace',{models:pick(models,['palace','palacegate','dazheng']),shapes:{}});
 pack('details',{poly:variable(model,'MODEL_ASSETS'),hdr:variable(photo,'HDRI_HDR_B64')});

@@ -32,9 +32,162 @@ function streetKit(name, x, z, yaw = 0) {
   return { g,mesh,paint,box,finish,photo,panel };
 }
 
+function buildDeshiStore() {
+  // 700CC 背后，位于 x=78 和 104 的两排灯笼之间。局部 +Z 朝西。
+  const scale=1.25;
+  const {g,mesh,box,paint,panel,photo,finish}=streetKit('德氏制冰厂',86,0,-Math.PI/2);
+  g.scale.setScalar(scale);
+  const white=paint(0xf4faff,.19), blue=paint(0x0753b5,.24), navy=paint(0x052663,.18);
+  const light=paint(0xbdeaff,1.2);
+  function oval(mat,x,y,z,w,h,d) {
+    mesh(new THREE.SphereGeometry(1,24,16),mat,x,y,z).scale.set(w,h,d);
+  }
+  function tube(mat,points,r) {
+    const path=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+    mesh(new THREE.TubeGeometry(path,32,r,10,false),mat,0,0,0);
+  }
+  function drum(mat,y,r,h,base=r) {
+    mesh(new THREE.CylinderGeometry(r,base,h,64),mat,0,y,0);
+  }
+  drum(white,1.69,2.38,3.38,1.96);
+  for(let i=0;i<4;i++) drum(blue,.38+i*.12,2.07+i*.016,.085);
+  drum(white,.94,2.42,.13);
+  drum(blue,1.02,2.43,.045);
+  oval(blue,0,3.46,0,2.35,1.35,2.35);
+  drum(white,3.43,3.12,.24);
+  drum(light,3.29,3.02,.05);
+  mesh(new THREE.TorusGeometry(3.06,.15,12,64),white,0,3.46,0).rotation.x=Math.PI/2;
+  function label(inverse) {
+    const c=makeCanvas(1024,210),ctx=c.getContext('2d');
+    ctx.fillStyle=inverse?'#064395':'#f5fbff';ctx.fillRect(0,0,1024,210);
+    ctx.fillStyle=inverse?'white':'#064395';ctx.textAlign='center';
+    ctx.font='900 160px '+FONT_SANS;ctx.fillText('德氏制冰厂',512,158);
+    const m=emissiveSignMat(ctex(c,{repeat:false}));m.userData.emis=.7;return m;
+  }
+  const sign=label(false), strip=label(true), windowMat=photo('deshiWindow',.75);
+  for(const side of [-1,1]){
+    const a=side>0?0:Math.PI;
+    box(blue,0,1.94,side*2.02,2.55,1.83,.58);
+    panel(windowMat,0,1.74,side*2.32,2.28,1.39,a);
+    panel(strip,0,2.65,side*2.35,2.56,.52,a);
+    box(white,0,1,side*2.31,2.72,.09,.56);
+    box(blue,0,1.045,side*2.56,2.72,.04,.07);
+    for(const x of [-1.48,1.48]) box(white,x,3.88,side*2.25,.08,.78,.08);
+    box(white,0,4.28,side*2.25,4.26,.91,.21);
+    panel(sign,0,4.28,side*2.362,4.22,.87,a);
+  }
+  // 白帽店员和六色旋纹甜筒
+  const scoops=[0x00865c,0xffc721,0xe82448,0x14cbe4,0x572644,0xff4184].map(c=>paint(c,.12));
+  const cone=paint(0xcb8442);
+  function mascot(x,y,z,k) {
+    function ball(m,u,v,w,r,h,d){oval(m,x+k*u,y+k*v,z+k*w,k*r,k*h,k*d);}
+    for(const s of [-1,1]){
+      ball(blue,s*.11,.25,0,.084,.25,.087);
+      ball(white,s*.11,.075,.05,.108,.075,.16);
+      ball(navy,s*.064,1.25,.188,.016,.042,.018);
+    }
+    ball(white,0,.69,0,.252,.46,.19);
+    ball(blue,0,.62,0,.26,.045,.2);
+    ball(white,0,1.22,0,.218,.224,.203);
+    ball(white,0,1.405,0,.24,.135,.23);
+    ball(blue,0,1.36,.092,.242,.037,.22);
+    function line(m,pts,r){tube(m,pts.map(([u,v,w])=>[x+k*u,y+k*v,z+k*w]),k*r);}
+    line(navy,[[-.08,1.17,.19],[0,1.13,.19],[.08,1.17,.19]],.009);
+    line(blue,[[-.17,.94,0],[-.29,.78,0],[-.32,.52,.06]],.07);
+    line(blue,[[.18,.94,0],[.42,.96,0],[.52,1.15,.06]],.07);
+    ball(white,-.32,.48,.06,.086,.102,.09);
+    ball(white,.52,1.17,.06,.09,.1,.09);
+    mesh(new THREE.CylinderGeometry(.132*k,.015*k,.39*k,20),cone,x+.52*k,y+1.33*k,z+.06*k);
+    scoops.forEach((m,i)=>ball(m,.52,1.54+i*.102,.06,.153-i*.011,.093,.15-i*.011));
+    ball(scoops[5],.52,2.105,.06,.048,.092,.05);
+  }
+  mascot(0,4.76,0,1.12);
+  for(const x of [-2.28,-.22]){
+    for(const z of [3.57,4.04])box(blue,x,.25,z,.085,.5,.085);
+    box(blue,x,.78,3.56,.075,.65,.075);
+  }
+  for(let i=0;i<4;i++)box(blue,-1.25,.49,3.57+i*.153,2.3,.06,.13);
+  for(let i=0;i<3;i++)box(blue,-1.25,.71+i*.155,3.57,2.3,.106,.065);
+  mascot(-1.72,.04,5.05,1.92/scale);
+  addCircleCollider(86-5.05*scale,-1.72*scale,.5);
+  tube(blue,[[-3.65,.1,4.4],[-3.42,2.8,4.4],[-2.22,4.62,4.4],[0,5.32,4.4],[2.22,4.62,4.4],[3.42,2.8,4.4],[3.65,.1,4.4]],.105);
+  for(const s of [-1,1]){
+    oval(blue,s*3.65,.05,4.4,.51,.53,.51);
+    oval(white,s*3.28,.04,4.65,.34,.3,.34);
+    addCircleCollider(86-4.4*scale,s*3.65*scale,.56*scale);
+  }
+  finish();
+  addCircleCollider(86,0,2.43*scale);
+  addBoxCollider(86-4*scale,-1.25*scale,1.12*scale,2.42*scale,1.9*scale);
+  mapData.buildings.push({x:86,z:0,w:5*scale,d:5*scale,name:'德氏制冰厂',color:'#126aca',major:true});
+}
+
+// 北侧马家烧麦，七开间，正门沿街居中。
+function buildMajiaShaomai(s) {
+  const cx=(s.x0+s.x1)/2, width=s.x1-s.x0;
+  const {g,box,mesh,paint,panel,finish}=streetKit(s.name,cx,-14);
+  const red=paint(0x982d21), wood=paint(0x50271d), gold=paint(0xd59c48,.22);
+  const stone=paint(0x948e84), plaster=paint(0xe3d3b8), glass=paint(0xbf8852,.82);
+  const green=paint(0x204a46), tile=paint(0x35434a);
+  box(plaster,0,7,-15.9,width-.2,14,30.2);
+  // 门洞留出四米净宽，石墙裙只铺到门框两侧。
+  for(const side of [-1,1]) box(stone,side*(width+4)/4,.46,-15.6,(width-4)/2,.92,30.8);
+  const pillar=new THREE.CylinderGeometry(.22,.26,16,16);
+  const lamp=new THREE.SphereGeometry(.42,16,12);
+  for (let floor=0;floor<3;floor++) {
+    const base=[0,5.8,10][floor], top=[5.8,10,14][floor];
+    const sill=base+.92, head=top-(floor ? .64 : 1.66);
+    for(let i=-3;i<=3;i++) {
+      const x=i*4.4, door=!floor && !i, bottom=door ? .16 : sill;
+      box(wood,x,(bottom+head)/2,-.47,4.04,head-bottom,.28);
+      for(const side of [-1,1]) {
+        const mid=x+side*.94, low=door ? 1 : bottom+.14, high=head-.14;
+        box(glass,mid,(low+high)/2,-.31,1.72,high-low,.06);
+        for(const dx of [-.58,-.29,0,.29,.58])
+          box(wood,mid+dx,(low+high)/2,-.255,.045,high-low,.07);
+        for(const y of [low+.23,low+.46,high-.46,high-.23])
+          box(wood,mid,y,-.25,1.74,.05,.08);
+        if(door) box(gold,side*.14,1.68,-.18,.075,.68,.12);
+      }
+      if(!door) box(stone,x,sill,-.36,4.15,.15,.52);
+    }
+    for(let i=-3.5;i<=3.5;i++) {
+      const x=i*4.4;
+      const col=mesh(pillar,red,x,(base+top)/2,.03);
+      col.scale.y=(top-base)/16;
+      box(stone,x,base+.24,.03,.67,.48,.67);
+      for(const y of [base+.54,top-.72]) box(gold,x,y,.03,.53,.09,.53);
+      for(let j=0;j<3;j++) box(j===1?green:red,x,top-.59+j*.17,.22+j*.12,.68+j*.52,.18,.75+j*.29);
+    }
+    box(wood,0,top-.49,-.27,31.7,.95,1.05);
+    box(green,0,top-.31,.55,31.8,.46,.7);
+    box(gold,0,top-.48,.92,31.8,.055,.06);
+    if(floor<2) {
+      const eave=makeHipRoof(32,4,.88,.89,MAT.roofGrey,{ridge:false});
+      eave.position.set(0,top,-.55); g.add(eave);
+    }
+  }
+  const roof=makeHipRoof(32,32.6,4,.69,MAT.roofGrey,{ridgeMat:tile});
+  roof.position.set(0,14,-14.7); g.add(roof);
+  box(wood,0,4.8,-.29,31.7,1.5,.87);
+  box(wood,0,4.42,.64,7.48,2.38,.48);
+  panel(emissiveSignMat(plaqueTexture(s.name)),0,4.42,.9,7.25,2.2);
+  for(const x of [-13.2,-4.4,4.4,13.2]) {
+    box(gold,x,5.04,1,.045,.56,.045);
+    mesh(lamp,MAT.lanternBody,x,4.33,1).scale.y=1.18;
+    for(const y of [3.86,4.8]) box(gold,x,y,1,.33,.1,.33);
+    box(red,x,3.64,1,.07,.4,.07);
+  }
+  box(stone,0,.09,.28,4.2,.18,1.08);
+  finish();
+  addBoxCollider(cx,-29.35,width,31.3,18);
+  mapData.buildings.push({x:cx,z:-29.5,w:width,d:31,color:'#994535',name:s.name,major:true});
+}
+
+const teaStoreX = 50;
 function build700CCStore() {
-  // 两排灯笼之间，沿街方向布置，南北两侧各留约十米通道。
-  const {box,mesh,paint,panel,photo,finish} = streetKit('700CC',65,0,-Math.PI/2);
+  // 沿街方向布置，南北两侧各留约十米通道。
+  const {box,mesh,paint,panel,photo,finish} = streetKit('700CC',teaStoreX,0,-Math.PI/2);
   const teal=paint(0x007978,0.32), mint=paint(0x7fc9bd,0.45), deep=paint(0x023334,0.15);
   const logo=photo('tea',0.95), order=photo('order',0.8), band=photo('teaBand',0.8);
   box(deep,0,3.6,-1,5.4,7.2,7);
@@ -68,8 +221,8 @@ function build700CCStore() {
   const wave=photo('wave',.67); wave.side=THREE.DoubleSide;
   mesh(relief,wave,0,5.67,5.12);
   finish();
-  addBoxCollider(66,0,7,5.55,7.7); addCircleCollider(62.5,0,2.79);
-  mapData.buildings.push({x:65,z:0,w:9.7,d:5.5,color:'#31babc',name:'700CC',major:true});
+  addBoxCollider(teaStoreX+1,0,7,5.55,7.7); addCircleCollider(teaStoreX-2.5,0,2.79);
+  mapData.buildings.push({x:teaStoreX,z:0,w:9.7,d:5.5,color:'#31babc',name:'700CC',major:true});
 }
 
 // 小东路与东顺城街交会处，弧形入口朝西北。
@@ -655,7 +808,7 @@ function buildShops(region) {
       continue;
     }
     if (typeof HY3D !== 'undefined' && s.key && HY3D[s.key] && typeof buildHunyuanBuilding === 'function' && buildHunyuanBuilding(s.key, s.x0, s.x1, -45, -14, 'z+')) continue;
-    if (s.name === '马家烧麦' && typeof HY3D !== 'undefined' && HY3D['shopfront'] && buildHunyuanShop()) continue;
+    if (s.name === '马家烧麦') { buildMajiaShaomai(s); continue; }
     addCommercial(Object.assign({ z0: -45, z1: -14, face: 'z+' }, s));
   }
 
@@ -696,6 +849,7 @@ function buildShops(region) {
   buildDumplingHouse();
   buildPinkStore();
   build700CCStore();
+  buildDeshiStore();
 }
 
 /* ---------- 中街地铁站出入口（对照实拍：玻璃雨棚 + 黄色「中街」灯箱 + 红色「沈阳地铁」顶带） ---------- */

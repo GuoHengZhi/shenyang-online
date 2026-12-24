@@ -139,22 +139,6 @@ function buildHunyuanArch(x) {
   return true;
 }
 
-/* 用混元生3D 的老字号店面模型替换“马家烧麦”地块（x 68..100，正面朝 +z 面向中街） */
-function buildHunyuanShop() {
-  const h = hyClone('shopfront');
-  if (!h) return false;
-  const { g, box, size } = h;
-  const cx = 84, frontZ = -13.8;
-  const sc = Math.min(32 / size.x, 26 / size.y, 30 / size.z);
-  g.scale.setScalar(sc);
-  g.position.set(cx, -box.min.y * sc, frontZ - box.max.z * sc);
-  scene.add(g);
-  const wz = size.z * sc, wx = size.x * sc;
-  addBoxCollider(cx, frontZ - wz / 2, wx * 0.9, wz * 0.92, size.y * sc);
-  mapData.buildings.push({ x: cx, z: frontZ - wz / 2, w: wx, d: wz, color: '#b06a4a', name: '老字号', major: true });
-  return true;
-}
-
 /* 把混元生3D 的宫殿殿宇模型放进沈阳故宫（替代东侧配殿） */
 function buildHunyuanPalace(cx, cz) {
   const h = hyClone('palace');

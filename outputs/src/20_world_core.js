@@ -620,7 +620,7 @@ function buildFurniture() {
   // 横跨中街的红灯笼串（挂在两侧路灯之间）+ 吊索
   const ropeItems = [];
   for (let x = -286; x <= 286; x += 26) {
-    if (Math.abs(x + 102) < 4 || Math.abs(x + 125) < 9 || x===0 || x===26) continue;   // 避开牌坊和以纯大屏视线
+    if (Math.abs(x + 102) < 4 || Math.abs(x + 125) < 9 || x===0 || x===26 || x===52) continue;   // 避开牌坊、以纯大屏和 700CC
     for (let k = -3; k <= 3; k++) LANTERNS.push([x, 6.06 - (1 - Math.abs(k) / 3) * 0.2, k * 2.35]);
     ropeItems.push({ x, y: 6.66, z: 0, w: 0.035, h: 0.035, d: 25.0 });
   }
