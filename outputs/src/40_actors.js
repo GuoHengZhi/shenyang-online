@@ -306,12 +306,19 @@ const NPC_PALETTES = [
 ];
 
 function spawnNPCs() {
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 56; i++) {
     const pal = NPC_PALETTES[i % NPC_PALETTES.length];
     const child = i === 5 || i === 17;
     const scale = child ? 0.72 : rr(0.95, 1.05);
     const human = createHuman(Object.assign({}, pal, { scale }));
-    const x = rr(-270, 285), z = rr(-10.8, 10.8);
+    // 新增行人分散在全街和大屏商圈，避开出生点、圣诞树及街心店铺。
+    let x, z;
+    do {
+      x = i < 44 ? rr(-270, 285) : rr(-70, 84);
+      z = rr(-10.8, 10.8);
+    } while (Math.hypot(x-screenSpawn.x,z-screenSpawn.z)<7 ||
+             Math.hypot(x+20,z-5.5)<6 || (Math.abs(x-65)<8 && Math.abs(z)<8) ||
+             npcs.some(n=>Math.hypot(x-n.pos.x,z-n.pos.z)<1.5));
     const npc = {
       human, pos: new THREE.Vector3(x, 0, z), yaw: rr(0, TAU), state: i % 6 === 0 ? 'idle' : 'walk',
       timer: rr(1, 5), speed: 0, walkSpeed: (child ? 0.85 : rr(1.05, 1.65)), tx: x, tz: z,

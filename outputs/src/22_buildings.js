@@ -639,7 +639,7 @@ function buildShops(region) {
     { key: 'chuntian', x0: -214, x1: -176, name: '沈阳春天百货', sub: 'SPRING DEPARTMENT STORE', h: 30, style: 'office', variant: 3, signStyle: 'red', vsign: true, vsignStyle: 'red', led: true, major: true },
     { key: 'liulaogen', x0: -176, x1: -137, name: '刘老根大舞台', sub: '东北二人转', h: 22, style: 'brickOld', variant: 1, customFacade: 'redcn', signStyle: 'gold', vsign: true, vsignStyle: 'gold', eaveTile: 'yellow', major: true },
     { key: 'tianyitang', x0: -113, x1: -74, name: '天益堂药房', sub: '', h: 19, style: 'brickOld', variant: 1, customFacade: 'redcn', signStyle: 'gold', signType: 'plaque', plaqueText: '天益堂', eaveTile: 'yellow' },
-    { key: 'hengdeli', x0: -74, x1: -40, name: '亨得利钟表', sub: '钟表 · 眼镜', h: 22, style: 'brickOld', variant: 0, signStyle: 'gold', clock: true, eaveTile: 'grey' },
+    { x0: -74, x1: -40, name: '亨得利钟表', sub: '钟表 · 眼镜', h: 22, style: 'brickOld', variant: 0, signStyle: 'gold', clock: true, eaveTile: 'grey' },
     { key: 'gugong', x0: -22, x1: -2, name: '故宫文创', sub: '沈阳故宫', h: 15, style: 'brickOld', variant: 0, signStyle: 'red' },
     { x0: 68, x1: 100, name: '马家烧麦', sub: '', h: 18, style: 'brickOld', variant: 0, signStyle: 'red', signType: 'plaque', plaqueText: '马家烧麦' },
     { key: 'huihuilou', x0: 100, x1: 140, name: '荟华楼金店', sub: '', h: 24, style: 'modern', variant: 3, signStyle: 'gold' },

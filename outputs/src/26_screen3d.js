@@ -334,6 +334,43 @@ function christmasDisplay() {
   }};
 }
 
+// 花枝随风轻摆，花瓣和照片一起滑出屏幕。所有花瓣共用一次绘制。
+function animateFlowerScene(bloom) {
+  const pos=bloom.geometry.attributes.position, rest=pos.array.slice();
+  const shape=new THREE.Shape();
+  shape.moveTo(0,-.65);
+  shape.bezierCurveTo(-.85,.05,-.42,.94,0,.48);
+  shape.bezierCurveTo(.42,.94,.85,.05,0,-.65);
+  const petals=new THREE.InstancedMesh(new THREE.ShapeGeometry(shape,5),
+    new THREE.MeshBasicMaterial({side:THREE.DoubleSide,toneMapped:false}),64);
+  const obj=new THREE.Object3D();
+  const colors=[0xffb4d6,0xff387e,0xcd1158,0xff80b5,0xffe5ee];
+  for(let i=0;i<petals.count;i++) petals.setColorAt(i,new THREE.Color(colors[i%5]));
+  petals.frustumCulled=false;
+  petals.renderOrder=4;
+  bloom.add(petals);
+  return t=>{
+    for(let i=0;i<pos.count;i++){
+      const x=rest[i*3], y=rest[i*3+1];
+      const weight=clamp((x+230)/70,0,1)*clamp((y+80)/120,0,1)*clamp((182-y)/65,0,1)*clamp((550-x)/60,0,1);
+      const wave=t*2.2+x*.016+y*.009;
+      pos.setXY(i,x+weight*6*Math.sin(wave),y+weight*4*Math.cos(wave*.8));
+    }
+    pos.needsUpdate=true;
+    for(let i=0;i<petals.count;i++){
+      const u=(1+i*.618034+t/(3.2+i%6*.45))%1;
+      const x=-185+i*293%685, y=125-Math.abs(x-110)*.23;
+      const size=(6+i%7*1.8)*Math.min(1,u*10)*(1+.5*u);
+      obj.position.set(x+32*Math.sin(i+t*1.8)+30*u,y-(y+235)*u,5+u*22);
+      obj.rotation.set(t*2+i,t*1.7+i*.4,i+t*1.3);
+      obj.scale.setScalar(size);
+      obj.updateMatrix();
+      petals.setMatrixAt(i,obj.matrix);
+    }
+    petals.instanceMatrix.needsUpdate=true;
+  };
+}
+
 let screen3D = null;
 function build3DScreen() {
   const rt = new THREE.WebGLRenderTarget(1100,430);
@@ -385,7 +422,7 @@ function build3DScreen() {
   title.renderOrder=2;
   const bloom=layer(PHOTO_IMG.bloom,1100,430,0,0,110);
   bloom.renderOrder=3;
-  screen3D = {rt,scene:stage,cam,hero,ticker,title,bloom,christmas:christmasDisplay(),t:0};
+  screen3D = {rt,scene:stage,cam,hero,ticker,title,bloom,flowers:animateFlowerScene(bloom),christmas:christmasDisplay(),t:0};
 
 }
 function render3DScreen(dt) {
@@ -403,6 +440,8 @@ function render3DScreen(dt) {
   }
   const phase = cycle - 8;
   s.bloom.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : phase < 23 ? -1100 : 550*(25-phase);
+  s.bloom.visible = phase < 7 || phase >= 23;
+  if(s.bloom.visible) s.flowers(phase >= 23 ? phase-25 : phase);
   s.title.position.x = phase < 10 ? 0 : phase < 12 ? -550*(phase-10) : phase < 23 ? -1100 : 550*(25-phase);
   s.ticker.offset.x = ((phase+13) % 25) / 13;
   s.hero.position.y = -127 - 6*(1-Math.cos(s.t*1.7));
