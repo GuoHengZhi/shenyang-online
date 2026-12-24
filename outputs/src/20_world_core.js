@@ -259,7 +259,7 @@ function buildSnowfall() {
   g.addColorStop(1,'rgba(255,255,255,0)');
   ctx.fillStyle=g; ctx.fillRect(0,0,32,32);
   const map = ctex(sprite,{repeat:false});
-  for (const [count,width,height,size,opacity] of [[3400,60,26,.115,.76],[650,26,16,.077,.94]]) {
+  for (const [count,width,height,size,opacity] of [[5200,60,26,.137,.8],[950,26,16,.09,.94]]) {
     const geo = new THREE.BufferGeometry(), xyz = new Float32Array(count*3);
     for(let i=0;i<xyz.length;i+=3) {
       xyz[i]=Math.random()*width; xyz[i+1]=Math.random()*height; xyz[i+2]=Math.random()*width;
@@ -292,6 +292,65 @@ function updateSnowfall(dt) {
     pos.needsUpdate=true;
   }
 }
+
+
+// 烟花共用一组动态顶点，按发射时间依次绘制升空轨迹和带拖尾的火星。
+function buildFireworks() {
+  const sites=[[-80,57,6],[-62,59,125],[109,56,-12],[-195,66,-32],[235,58,15],[12,72,-119],[-60,62,55]];
+  const palette=[0xff447c,0xffba43,0x40dfff,0xc570ff,0xff6846,0x6affe2].map(c=>new THREE.Color(c));
+  const rays=96, tail=9, capacity=sites.length*rays*tail;
+  const geo=new THREE.BufferGeometry();
+  const pos=new THREE.BufferAttribute(new Float32Array(capacity*3),3).setUsage(THREE.DynamicDrawUsage);
+  const tint=new THREE.BufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position',pos); geo.setAttribute('color',tint);
+  const canvas=makeCanvas(32,32), ctx=canvas.getContext('2d');
+  const glow=ctx.createRadialGradient(16,16,0,16,16,16);
+  glow.addColorStop(0,'white'); glow.addColorStop(.32,'white'); glow.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=glow; ctx.fillRect(0,0,32,32);
+  const sparks=new THREE.Points(geo,new THREE.PointsMaterial({
+    size:1.85,map:ctex(canvas,{repeat:false}),vertexColors:true,transparent:true,
+    depthWrite:false,fog:false,toneMapped:false
+  }));
+  sparks.renderOrder=2; // 先画云层，保留建筑的深度遮挡。
+  sparks.name='中街烟花'; sparks.frustumCulled=false; scene.add(sparks);
+  const paths=Array.from({length:rays},(_,i)=>{
+    const y=1-2*(i+.5)/rays, r=Math.sqrt(1-y*y), a=i*2.39996;
+    return [r*Math.cos(a),y,r*Math.sin(a),rr(13,21),rr(1.65,2.45)];
+  });
+  let time=0, count=0;
+  function point(x,y,z,c,hot,alpha) {
+    pos.setXYZ(count,x,y,z);
+    tint.setXYZW(count++,lerp(c.r,1,hot),lerp(c.g,1,hot),lerp(c.b,1,hot),alpha);
+  }
+  return dt=>{
+    time+=dt; count=0;
+    for(let i=0;i<sites.length;i++) {
+      const t=time+[1.8,.3,2.3,.9,3.1,1.5,3.45][i], round=Math.floor(t/4.6), age=t%4.6-1.15;
+      const [sx,y,z]=sites[i], x=sx+12*Math.sin(round*4+i);
+      const color=palette[(round+i)%palette.length];
+      if(age<0) {
+        for(let k=0;k<22;k++) {
+          const u=age-k*.015;
+          point(x+u*4,y+u*25-u*u*8,z,palette[1],k<3?.85:0,1-k/22);
+        }
+      } else if(age<2.8) {
+        for(let j=0;j<rays;j++) {
+          const [dx,dy,dz,v,life]=paths[j];
+          for(let k=0;k<tail;k++) {
+            const u=age-k*.036;
+            if(u<0 || u>life) continue;
+            const d=v*(1-Math.exp(-1.35*u));
+            const alpha=Math.min(1,(life-u)*2)*(1-k/tail);
+            point(x+dx*d,y+dy*d-2.65*u*u,z+dz*d,j%6?color:palette[1],
+              Math.max(0,1-u*4,k===0?.48:0),alpha);
+          }
+        }
+      }
+    }
+    geo.setDrawRange(0,count); pos.needsUpdate=tint.needsUpdate=true;
+  };
+}
+let updateFireworks;
 
 function buildGround() {
   // 大地面（沥青）

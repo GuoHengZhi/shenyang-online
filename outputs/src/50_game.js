@@ -992,6 +992,7 @@ function simulate(dt) {
 
 function renderStreet(dt) {
   updateSnowfall(dt);
+  updateFireworks(dt);
   render3DScreen(dt);
   renderer.render(scene, camera);
 }
@@ -1030,7 +1031,7 @@ async function boot() {
   ui.mTitle = $('m-title'); ui.mDesc = $('m-desc'); ui.mDist = $('m-dist');
 
   await buildSteps([
-    ['街道路面', () => { initEngine(ui.game); initSharedMaterials(); buildGround(); buildSnowfall(); buildRoads(); }],
+    ['街道路面', () => { initEngine(ui.game); initSharedMaterials(); buildGround(); buildSnowfall(); updateFireworks=buildFireworks(); buildRoads(); }],
     ['以纯大屏与圣诞树', build3DScreen],
     ['中街核心商铺', () => buildShops('center')],
     ['路灯与牌坊', () => { buildFurniture(); buildStreetArches(); buildLanterns(); }],

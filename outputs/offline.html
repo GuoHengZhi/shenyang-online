@@ -7058,7 +7058,7 @@ function buildSnowfall() {
   g.addColorStop(1,'rgba(255,255,255,0)');
   ctx.fillStyle=g; ctx.fillRect(0,0,32,32);
   const map = ctex(sprite,{repeat:false});
-  for (const [count,width,height,size,opacity] of [[3400,60,26,.115,.76],[650,26,16,.077,.94]]) {
+  for (const [count,width,height,size,opacity] of [[5200,60,26,.137,.8],[950,26,16,.09,.94]]) {
     const geo = new THREE.BufferGeometry(), xyz = new Float32Array(count*3);
     for(let i=0;i<xyz.length;i+=3) {
       xyz[i]=Math.random()*width; xyz[i+1]=Math.random()*height; xyz[i+2]=Math.random()*width;
@@ -7091,6 +7091,65 @@ function updateSnowfall(dt) {
     pos.needsUpdate=true;
   }
 }
+
+
+// 烟花共用一组动态顶点，按发射时间依次绘制升空轨迹和带拖尾的火星。
+function buildFireworks() {
+  const sites=[[-80,57,6],[-62,59,125],[109,56,-12],[-195,66,-32],[235,58,15],[12,72,-119],[-60,62,55]];
+  const palette=[0xff447c,0xffba43,0x40dfff,0xc570ff,0xff6846,0x6affe2].map(c=>new THREE.Color(c));
+  const rays=96, tail=9, capacity=sites.length*rays*tail;
+  const geo=new THREE.BufferGeometry();
+  const pos=new THREE.BufferAttribute(new Float32Array(capacity*3),3).setUsage(THREE.DynamicDrawUsage);
+  const tint=new THREE.BufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position',pos); geo.setAttribute('color',tint);
+  const canvas=makeCanvas(32,32), ctx=canvas.getContext('2d');
+  const glow=ctx.createRadialGradient(16,16,0,16,16,16);
+  glow.addColorStop(0,'white'); glow.addColorStop(.32,'white'); glow.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=glow; ctx.fillRect(0,0,32,32);
+  const sparks=new THREE.Points(geo,new THREE.PointsMaterial({
+    size:1.85,map:ctex(canvas,{repeat:false}),vertexColors:true,transparent:true,
+    depthWrite:false,fog:false,toneMapped:false
+  }));
+  sparks.renderOrder=2; // 先画云层，保留建筑的深度遮挡。
+  sparks.name='中街烟花'; sparks.frustumCulled=false; scene.add(sparks);
+  const paths=Array.from({length:rays},(_,i)=>{
+    const y=1-2*(i+.5)/rays, r=Math.sqrt(1-y*y), a=i*2.39996;
+    return [r*Math.cos(a),y,r*Math.sin(a),rr(13,21),rr(1.65,2.45)];
+  });
+  let time=0, count=0;
+  function point(x,y,z,c,hot,alpha) {
+    pos.setXYZ(count,x,y,z);
+    tint.setXYZW(count++,lerp(c.r,1,hot),lerp(c.g,1,hot),lerp(c.b,1,hot),alpha);
+  }
+  return dt=>{
+    time+=dt; count=0;
+    for(let i=0;i<sites.length;i++) {
+      const t=time+[1.8,.3,2.3,.9,3.1,1.5,3.45][i], round=Math.floor(t/4.6), age=t%4.6-1.15;
+      const [sx,y,z]=sites[i], x=sx+12*Math.sin(round*4+i);
+      const color=palette[(round+i)%palette.length];
+      if(age<0) {
+        for(let k=0;k<22;k++) {
+          const u=age-k*.015;
+          point(x+u*4,y+u*25-u*u*8,z,palette[1],k<3?.85:0,1-k/22);
+        }
+      } else if(age<2.8) {
+        for(let j=0;j<rays;j++) {
+          const [dx,dy,dz,v,life]=paths[j];
+          for(let k=0;k<tail;k++) {
+            const u=age-k*.036;
+            if(u<0 || u>life) continue;
+            const d=v*(1-Math.exp(-1.35*u));
+            const alpha=Math.min(1,(life-u)*2)*(1-k/tail);
+            point(x+dx*d,y+dy*d-2.65*u*u,z+dz*d,j%6?color:palette[1],
+              Math.max(0,1-u*4,k===0?.48:0),alpha);
+          }
+        }
+      }
+    }
+    geo.setDrawRange(0,count); pos.needsUpdate=tint.needsUpdate=true;
+  };
+}
+let updateFireworks;
 
 function buildGround() {
   // 大地面（沥青）
@@ -10988,26 +11047,122 @@ const NPC_PALETTES = [
   { top: '#a89a80', bottom: '#4a5a70', shoes: '#e6e3dc', hair: '#2a1d14', skin: '#f0c8a8', female: true },
 ];
 
+
+// 参考街拍的粉色冬装和蝴蝶结猫咪气球。正反两面共用印花。
+function dressBalloonVisitor(h) {
+  h.root.name='气球女孩';
+  const wool=cmat('#ffb5ca'), trim=cmat('#fff1df'), scarf=cmat('#dc537b');
+  const sphere=new THREE.SphereGeometry(1,20,16);
+  function puff(parent,mat,x,y,z,w,height,d) {
+    const m=new THREE.Mesh(sphere,mat);
+    m.position.set(x,y,z); m.scale.set(w,height,d); parent.add(m);
+  }
+  for(let i=0;i<5;i++) puff(h.torso,wool,0,.46-i*.128,0,.25,.136,.176);
+  for(const arm of [h.armL,h.armR,h.elbowL,h.elbowR]) puff(arm,wool,0,-.14,0,.095,.2,.096);
+  puff(h.head,wool,0,.2,0,.146,.117,.146);
+  puff(h.head,trim,0,.177,0,.154,.046,.15);
+  puff(h.head,trim,0,.332,0,.06,.06,.06);
+  puff(h.torso,scarf,0,.564,0,.2,.078,.18);
+  puff(h.torso,scarf,-.11,.288,.17,.059,.31,.034);
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.19,.278,.26,24),trim);
+  skirt.position.y=-.23; h.torso.add(skirt);
+  for(const leg of [h.kneeL,h.kneeR]) puff(leg,trim,0,-.365,0,.093,.066,.102);
+  const bunch=new THREE.Group(); bunch.name='粉色气球束'; h.torso.add(bunch);
+  const grip=new THREE.Vector3();
+  const canvas=makeCanvas(256,256), c=canvas.getContext('2d');
+  c.strokeStyle='#59273b'; c.lineWidth=5; c.lineJoin='round';
+  function oval(x,y,w,r,color) {
+    c.fillStyle=color; c.beginPath(); c.ellipse(x,y,w,r,0,0,TAU); c.fill(); c.stroke();
+  }
+  c.fillStyle='#fffaf4'; c.beginPath(); c.moveTo(39,113);
+  c.quadraticCurveTo(29,45,87,86); c.quadraticCurveTo(128,75,166,86);
+  c.quadraticCurveTo(228,45,217,118); c.bezierCurveTo(259,231,0,228,39,113);
+  c.fill(); c.stroke();
+  for(const side of [-1,1]) {
+    oval(128+side*48,145,5,8,'#502637');
+    for(let i=-1;i<=1;i++) {
+      c.beginPath(); c.moveTo(128+side*78,154+i*12); c.lineTo(128+side*111,155+i*20); c.stroke();
+    }
+    oval(182+side*20,92+side*5,19,23,'#f23971');
+  }
+  oval(182,92,12,12,'#ff749c'); oval(128,157,10,6,'#ffcc48');
+
+  function foil(color) {
+    const bg=makeCanvas(256,256), b=bg.getContext('2d');
+    b.fillStyle=color; b.fillRect(0,0,256,256);
+    b.drawImage(canvas,20,10,216,216);
+    b.fillStyle='#fff8f8'; b.font='italic bold 17px Georgia'; b.textAlign='center';
+    b.fillText('Shenyang',128,202);
+    const map=ctex(bg,{repeat:false});
+    return new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.38,roughness:.22,metalness:.2});
+  }
+  const colors=['#f34587','#ff95ba','#ffe4b6'].map(foil);
+  const cords=[];
+  function balloonGeometry(heart) {
+    const geo=new THREE.SphereGeometry(1,36,24), p=geo.attributes.position, uv=geo.attributes.uv;
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i),y=p.getY(i);
+      const u=heart?x*(.8+.38*y):x;
+      const v=heart?y*.9+.34*Math.abs(x)-.28*Math.exp(-20*x*x)*Math.max(0,y):y;
+      p.setXYZ(i,u,v,p.getZ(i)*.66);
+      uv.setXY(i,.5+u*.54,.5+v*.54);
+    }
+    geo.computeVertexNormals(); return geo;
+  }
+  const shapes=[balloonGeometry(false),balloonGeometry(true)];
+  const layout=[[-.6,1.34,0],[0,1.25,.12],[.58,1.35,0],[-.89,1.88,-.1],[-.32,1.91,.25],
+    [.32,1.91,.3],[.91,1.92,-.05],[-.57,2.48,.04],[.05,2.56,-.04],[.65,2.48,.05],
+    [-.35,1.59,-.46],[.36,1.65,-.46],[0,2.17,-.48]];
+  layout.forEach(([x,y,z],i)=>{
+    const round=i===2 || i===4 || i===9;
+    const m=new THREE.Mesh(shapes[round?0:1],colors[round?2:i%2]);
+    m.position.set(x+.24,y,z); m.rotation.z=-x*.28; m.rotation.y=x*.32;
+    m.scale.setScalar(round?.32:.395); bunch.add(m);
+    cords.push(0,0,0,x+.24,y,z);
+  });
+  const lines=new THREE.BufferGeometry();
+  lines.setAttribute('position',new THREE.Float32BufferAttribute(cords,3));
+  bunch.add(new THREE.LineSegments(lines,new THREE.LineBasicMaterial({color:0xffc5d9})));
+  return time=>{
+    h.armR.rotation.x=-.58; h.elbowR.rotation.x=-1.55;
+    h.elbowR.updateMatrix();
+    grip.set(0,-.315,0).applyMatrix4(h.elbowR.matrix);
+    h.armR.updateMatrix(); bunch.position.copy(grip.applyMatrix4(h.armR.matrix));
+    bunch.rotation.z=.065*Math.sin(time*1.46);
+    bunch.rotation.x=.048*Math.sin(time*.97)-h.torso.rotation.x;
+  };
+}
+
 function spawnNPCs() {
-  for (let i = 0; i < 100; i++) {
-    const pal = NPC_PALETTES[i % NPC_PALETTES.length];
+  for (let i = 0; i < 150; i++) {
+    const visitor = i === 0;
+    const pal = visitor ? {female:true,top:"#ffb5ca",bottom:"#fff4e7",shoes:"#9b593e"} : NPC_PALETTES[i % NPC_PALETTES.length];
     const child = i === 5 || i === 17;
     const scale = child ? 0.72 : rr(0.95, 1.05);
     const human = createHuman(Object.assign({}, pal, { scale }));
     // 新增行人分散在全街和大屏商圈，避开出生点、圣诞树及街心店铺。
     let x, z;
-    do {
-      x = i < 78 ? rr(-270, 285) : rr(-70, 84);
-      z = rr(-10.8, 10.8);
-    } while (Math.hypot(x-screenSpawn.x,z-screenSpawn.z)<7 ||
-             Math.hypot(x+20,z-5.5)<6 || (Math.abs(x-teaStoreX)<8 && Math.abs(z)<8) ||
-             (Math.abs(x-84)<6 && Math.abs(z)<5.6) ||
-             npcs.some(n=>Math.hypot(x-n.pos.x,z-n.pos.z)<1.5));
+    if (visitor) {
+      x=23.6; z=9.8;
+    } else {
+      do {
+        x = i < 117 ? rr(-270, 285) : rr(-70, 84);
+        z = rr(-10.8, 10.8);
+      } while (Math.hypot(x-screenSpawn.x,z-screenSpawn.z)<7 ||
+               Math.hypot(x+20,z-5.5)<6 || (Math.abs(x-teaStoreX)<8 && Math.abs(z)<8) ||
+               (Math.abs(x-84)<6 && Math.abs(z)<5.6) ||
+               npcs.some(n=>Math.hypot(x-n.pos.x,z-n.pos.z)<1.5));
+    }
     const npc = {
       human, pos: new THREE.Vector3(x, 0, z), yaw: rr(0, TAU), state: i % 6 === 0 ? 'idle' : 'walk',
       timer: rr(1, 5), speed: 0, walkSpeed: (child ? 0.85 : rr(1.05, 1.65)), tx: x, tz: z,
       vel: new THREE.Vector3(), fall: 0, spinV: 0, name: NPC_NAMES[i % NPC_NAMES.length], hitCool: 0, knockedByPlayer: false,
     };
+    if (visitor) {
+      npc.name='气球女孩'; npc.yaw=3.18; npc.state='idle';
+      npc.balloonPose=dressBalloonVisitor(human);
+      npc.balloonPose(0);
+    }
     scene.add(human.root);
     npcs.push(npc);
     if (npc.state === 'walk') pickNpcTarget(npc);
@@ -11062,13 +11217,16 @@ function updateNPC(npc, dt) {
     animateHuman(npc.human, dt, npc.speed, {});
   } else if (npc.state === 'idle') {
     npc.speed = damp(npc.speed, 0, 6, dt);
-    npc.timer -= dt;
-    // 站在原地慢慢转身
-    npc.yaw += dt * 0.25 * Math.sin(npc.timer * 0.7);
+    if (npc.balloonPose) {
+      npc.yaw=3.18+.14*Math.sin(elapsed*.66);
+    } else {
+      npc.timer -= dt;
+      npc.yaw += dt * 0.25 * Math.sin(npc.timer * 0.7);
+    }
     npc.human.root.position.set(npc.pos.x, npc.pos.y, npc.pos.z);
     npc.human.root.rotation.set(0, npc.yaw, 0);
     animateHuman(npc.human, dt, npc.speed, {});
-    if (npc.timer <= 0) { npc.state = 'walk'; pickNpcTarget(npc); }
+    if (!npc.balloonPose && npc.timer <= 0) { npc.state = 'walk'; pickNpcTarget(npc); }
   } else if (npc.state === 'knock') {
     npc.vel.y -= 20 * dt;
     npc.pos.x += npc.vel.x * dt; npc.pos.z += npc.vel.z * dt; npc.pos.y += npc.vel.y * dt;
@@ -11092,8 +11250,9 @@ function updateNPC(npc, dt) {
     npc.fall = damp(npc.fall, 0, 9, dt);
     placeNPC(npc);
     animateHuman(npc.human, dt, 0, {});
-    if (npc.timer <= 0) { npc.fall = 0; npc.state = 'walk'; pickNpcTarget(npc); }
+    if (npc.timer <= 0) { npc.fall = 0; npc.state = npc.balloonPose ? 'idle' : 'walk'; if (!npc.balloonPose) pickNpcTarget(npc); }
   }
+  if (npc.balloonPose) npc.balloonPose(elapsed);
 }
 
 /* 车辆撞到行人 */
@@ -12299,6 +12458,7 @@ function simulate(dt) {
 
 function renderStreet(dt) {
   updateSnowfall(dt);
+  updateFireworks(dt);
   render3DScreen(dt);
   renderer.render(scene, camera);
 }
@@ -12337,7 +12497,7 @@ async function boot() {
   ui.mTitle = $('m-title'); ui.mDesc = $('m-desc'); ui.mDist = $('m-dist');
 
   await buildSteps([
-    ['街道路面', () => { initEngine(ui.game); initSharedMaterials(); buildGround(); buildSnowfall(); buildRoads(); }],
+    ['街道路面', () => { initEngine(ui.game); initSharedMaterials(); buildGround(); buildSnowfall(); updateFireworks=buildFireworks(); buildRoads(); }],
     ['以纯大屏与圣诞树', build3DScreen],
     ['中街核心商铺', () => buildShops('center')],
     ['路灯与牌坊', () => { buildFurniture(); buildStreetArches(); buildLanterns(); }],
