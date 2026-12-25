@@ -1,5 +1,6 @@
 /* node build-web.cjs。使用离线 HTML 已有的第三方库及内嵌原始资源，重新装配 src。 */
 const fs = require('node:fs');
+const path = require('node:path');
 const {gzipSync} = require('node:zlib');
 const {createHash} = require('node:crypto');
 process.chdir(__dirname);
@@ -17,6 +18,7 @@ const shapes = Object.fromEntries([...read('src/29_ss_assets.js').matchAll(/"([\
 const models = variable(hy,'HY3D_ASSETS');
 const manifest = variable(model,'MODEL_MANIFEST');
 const packs = {};
+const giftPhotos = {gift1:fs.readFileSync(path.join(__dirname,'gift_screen','panorama.jpg'),'base64')};
 fs.mkdirSync('deploy/assets',{recursive:true});
 function pack(key,data) {
   const bytes = gzipSync(JSON.stringify(data),{level:6});
@@ -33,7 +35,7 @@ function pick(table,keys) {
 }
 if (Object.keys(street).length !== Object.values(street).filter(v=>v.startsWith('data:')).length ||
     Object.keys(street).length !== read('src/21_street_photos.js').split(';base64,').length-1) throw Error('街景贴图解析不全');
-pack('center',{street,photos:variable(photo,'PHOTO_ASSETS'),models:pick(models,['lamp']),shapes:pick(shapes,['hengdeli','statue','van','sedan'])});
+pack('center',{street,photos:{...variable(photo,'PHOTO_ASSETS'),...giftPhotos},models:pick(models,['lamp']),shapes:pick(shapes,['hengdeli','statue','van','sedan'])});
 pack('east',{models:pick(models,['subway']),shapes:pick(shapes,['zhonghefu','hukuizhang'])});
 pack('west',{models:{},shapes:pick(shapes,['cuihua','laofengxiang','jijia'])});
 pack('palace',{models:pick(models,['palace','palacegate','dazheng']),shapes:{}});
@@ -47,7 +49,7 @@ function assemble(web) {
   const globals = web ? [
     'var MODEL_MANIFEST = '+JSON.stringify(manifest)+', MODEL_ASSETS = {}, PHOTO_ASSETS = {}, HDRI_HDR_B64 = "", HY3D_ASSETS = {};',
     'window.SY_PACKS = '+JSON.stringify(packs)+';'
-  ].join('\n') : '';
+  ].join('\n') : 'Object.assign(PHOTO_ASSETS,'+JSON.stringify(giftPhotos)+');';
   const scripts = web ? [three,gltf,rgb,obj] : [three,gltf,model,rgb,photo,obj,hy];
   const code = files.map(file=>{
     let body = read('src/'+file);

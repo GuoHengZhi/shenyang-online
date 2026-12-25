@@ -371,6 +371,23 @@ function animateFlowerScene(bloom) {
   };
 }
 
+function giftDisplay() {
+  const source = PHOTO_IMG.gift1;
+  if (!source) return null;
+  // 左右两端保持原比例，只延长中间的红袖子。
+  const strip = makeCanvas(3080,860), ctx = strip.getContext('2d');
+  ctx.drawImage(source,0,0,660,860,0,0,660,860);
+  ctx.drawImage(source,660,0,880,860,660,0,1760,860);
+  ctx.drawImage(source,1540,0,660,860,2420,0,660,860);
+  const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-550,550,215,-215,1,1500);
+  eye.position.z = 900;
+  const width = strip.width / 2;
+  const image = new THREE.Mesh(new THREE.PlaneGeometry(width,430),
+    new THREE.MeshBasicMaterial({map:ctex(strip,{repeat:false}),toneMapped:false,depthTest:false,depthWrite:false}));
+  scene.add(image);
+  const distance = width + 1100;
+  return {scene,eye,image,distance,duration:distance / 132};
+}
 let screen3D = null;
 function build3DScreen() {
   const rt = new THREE.WebGLRenderTarget(1100,430);
@@ -422,7 +439,7 @@ function build3DScreen() {
   title.renderOrder=2;
   const bloom=layer(PHOTO_IMG.bloom,1100,430,0,0,110);
   bloom.renderOrder=3;
-  screen3D = {rt,scene:stage,cam,hero,ticker,title,bloom,flowers:animateFlowerScene(bloom),christmas:christmasDisplay(),t:0};
+  screen3D = {rt,scene:stage,cam,hero,ticker,title,bloom,flowers:animateFlowerScene(bloom),christmas:christmasDisplay(),gift:giftDisplay(),t:0};
 
 }
 function render3DScreen(dt) {
@@ -430,26 +447,34 @@ function render3DScreen(dt) {
   if (!s) return;
   s.t += dt;
   const flowerHold = 10;
-  const cycle = s.t % (8 + flowerHold + 20);
-  if (cycle < 8) {
-    const show=s.christmas;
-    show.animate(cycle);
-    renderer.setRenderTarget(s.rt);
-    renderer.render(show.scene,show.eye);
-    renderer.setRenderTarget(null);
-    return;
-  }
-  // 以鲜花开始滑出为零点，后续各场景的时长保持不变。
-  const elapsed = cycle - 8;
-  const phase = elapsed - flowerHold;
-  s.bloom.position.x = phase < 0 ? 0 : phase < 2 ? -550*phase : -1100;
-  s.bloom.visible = phase < 2;
-  if(s.bloom.visible) s.flowers(elapsed);
-  s.title.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : -1100;
-  s.ticker.offset.x = ((phase+18) % 25) / 13;
-  s.hero.position.y = -127 - 6*(1-Math.cos(s.t*1.7));
-  s.hero.rotation.y = Math.sin(s.t)*0.12;
+  const giftHold = s.gift ? s.gift.duration : 0;
+  const cycle = s.t % (giftHold + 8 + flowerHold + 20);
+  const scrolling = cycle < giftHold;
+  // 长图完全覆盖屏幕时切换底图，入场接旅游画面，离场接圣诞画面。
+  const christmas = cycle >= giftHold / 2 && cycle < giftHold + 8;
   renderer.setRenderTarget(s.rt);
-  renderer.render(s.scene,s.cam);
+  if (christmas) {
+    s.christmas.animate(Math.max(0,cycle-giftHold));
+    renderer.render(s.christmas.scene,s.christmas.eye);
+  } else {
+    const elapsed = scrolling ? flowerHold + 20 : cycle - giftHold - 8;
+    const phase = elapsed - flowerHold;
+    s.bloom.position.x = phase < 0 ? 0 : phase < 2 ? -550*phase : -1100;
+    s.bloom.visible = phase < 2;
+    if(s.bloom.visible) s.flowers(elapsed);
+    s.title.position.x = phase < 5 ? 0 : phase < 7 ? -550*(phase-5) : -1100;
+    s.ticker.offset.x = ((phase+18) % 25) / 13;
+    s.hero.position.y = -127 - 6*(1-Math.cos(s.t*1.7));
+    s.hero.rotation.y = Math.sin(s.t)*0.12;
+    renderer.render(s.scene,s.cam);
+  }
+  if (scrolling) {
+    const gift = s.gift;
+    gift.image.position.x = gift.distance * (.5 - cycle / giftHold);
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try { renderer.render(gift.scene,gift.eye); }
+    finally { renderer.autoClear = autoClear; }
+  }
   renderer.setRenderTarget(null);
 }
