@@ -2,115 +2,68 @@
  *  沈阳 Online · 中街篇  —— 40 人物：建模 / 步行动画 / 玩家 / NPC 行人
  * ============================================================ */
 
-const _matCache = {};
-function cmat(hex, rough, metal) {
-  const k = hex + '_' + (rough === undefined ? 0.8 : rough) + '_' + (metal || 0);
-  if (!_matCache[k]) _matCache[k] = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0 });
-  return _matCache[k];
+// 罗曼城角色。前后两层网格共用轮廓，按角色缓存几何体和图集。
+const romanModels = new Map();
+const FUTA = 2; // 03_福塔_futa
+let romanFabric;
+const plushSphere = new THREE.SphereGeometry(1,12,9);
+const plushColors = new Map();
+function plushPart(parent,color,x,y,z,w,h,d) {
+  if (!plushColors.has(color)) plushColors.set(color,new THREE.MeshStandardMaterial({color,roughness:.92}));
+  const part=new THREE.Mesh(plushSphere,plushColors.get(color));
+  part.position.set(x,y,z); part.scale.set(w,h,d); parent.add(part);
+  return part;
 }
-
-/* ---------- 人物建模：由多个关节组成，可以摆姿势 / 走路动画 ---------- */
-function createHuman(o) {
-  o = o || {};
-  const scale = o.scale || 1;
-  const skin = cmat(o.skin || '#e0b28c', 0.78);
-  const hair = cmat(o.hair || '#1c1613', 0.92);
-  const topM = cmat(o.top || '#2a3442', 0.85);
-  const bottomM = cmat(o.bottom || '#23262d', 0.9);
-  const shoeM = cmat(o.shoes || '#e6e3dc', 0.62);
-  const dark = cmat('#15171a', 0.6);
-  const whiteM = cmat('#e3e9f3', 0.8);
-  const shoulderM = o.tracksuit ? whiteM : topM;
-  const foreM = o.tracksuit ? whiteM : topM;
-
-  const root = new THREE.Group();
-  const body = new THREE.Group(); root.add(body);
-  const hips = new THREE.Group(); hips.position.y = 0.98; body.add(hips);
-
-  function makeLeg(side) {
-    const leg = new THREE.Group(); leg.position.set(side * 0.098, 0, 0); hips.add(leg);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.32, 4, 10), bottomM); thigh.position.y = -0.235; thigh.scale.set(1, 1, 1.06); leg.add(thigh);
-    const knee = new THREE.Group(); knee.position.y = -0.45; leg.add(knee);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.32, 4, 10), bottomM); shin.position.y = -0.2; knee.add(shin);
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), shoeM); foot.scale.set(1.05, 0.58, 2.05); foot.position.set(0, -0.474, 0.055); knee.add(foot);
-    return { leg, knee };
+function romanShape(kind) {
+  if (romanModels.has(kind)) return romanModels.get(kind);
+  const m=ROMAN_MODELS[kind], pos=[], uv=[], index=[];
+  const unit=Math.min(1.46/m.h,1.58/m.w);
+  for (const side of [1,-1]) {
+    const offset=pos.length/3;
+    for(let i=0;i<m.v.length;i+=3) {
+      const x=m.v[i], y=m.v[i+1], depth=m.v[i+2];
+      pos.push((x-m.cx)*unit,(m.h+10-y)*unit-.105,side*depth*unit);
+      uv.push((kind%6*320+x)/1920,1-(Math.floor(kind/6)*384+y)/1536);
+    }
+    for(let i=0;i<m.t.length;i+=3) {
+      const a=m.t[i], b=m.t[i+1], c=m.t[i+2];
+      index.push(offset+a,offset+(side===1?c:b),offset+(side===1?b:c));
+    }
   }
-  const L = makeLeg(-1), R = makeLeg(1);
-
-  const torso = new THREE.Group(); torso.position.y = 0.98; body.add(torso);
-  // 躯干：圆台 + 肩部球体（不再是方块）
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.168, 0.52, 16), topM); chest.scale.set(1, 1, 0.62); chest.position.y = 0.3; torso.add(chest);
-  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.225, 16, 10), shoulderM); shoulders.scale.set(1.05, 0.44, 0.6); shoulders.position.y = 0.515; torso.add(shoulders);
-  // 拉链 / 内搭
-  const zipM = cmat(o.tracksuit ? '#eef2f8' : o.inner || '#e8ded0', 0.8);
-  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.4, 0.012), zipM); zip.position.set(0, 0.3, 0.122); torso.add(zip);
-  if (o.tracksuit) {
-    // 校服：胸前浅色拼块 + 深色拉链线
-    const panel = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), whiteM); panel.scale.set(0.95, 1.15, 0.34); panel.position.set(0, 0.4, 0.085); torso.add(panel);
-    const zip2 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.014), cmat('#1c2c52', 0.7)); zip2.position.set(0, 0.3, 0.142); torso.add(zip2);
-  }
-  if (o.hoodie) {
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 8), topM); hood.scale.set(1.15, 0.62, 0.7); hood.position.set(0, 0.565, -0.1); torso.add(hood);
-  }
-  if (o.backpack) {
-    const bpM = cmat(o.backpack, 0.85);
-    const bp = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.16, 4, 12), bpM); bp.scale.set(1.02, 1.0, 0.58); bp.position.set(0, 0.31, -0.185); torso.add(bp);
-    const pocket = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), cmat(shadeHex(o.backpack, 0.82), 0.85)); pocket.scale.set(1.1, 0.9, 0.5); pocket.position.set(0, 0.24, -0.27); torso.add(pocket);
-    for (const s of [-1, 1]) { const strap = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.34, 0.02), bpM); strap.position.set(s * 0.125, 0.42, 0.115); strap.rotation.z = s * 0.12; torso.add(strap); }
-  }
-
-  function makeArm(side) {
-    const arm = new THREE.Group(); arm.position.set(side * 0.268, 0.5, 0); torso.add(arm);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.2, 4, 10), topM); upper.position.y = -0.15; arm.add(upper);
-    const elbow = new THREE.Group(); elbow.position.y = -0.3; arm.add(elbow);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.2, 4, 10), foreM); fore.position.y = -0.145; elbow.add(fore);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), skin); hand.scale.set(0.8, 1.15, 0.95); hand.position.y = -0.315; elbow.add(hand);
-    return { arm, elbow };
-  }
-  const AL = makeArm(-1), AR = makeArm(1);
-  AL.arm.rotation.z = -0.08; AR.arm.rotation.z = 0.08;
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.1, 10), skin); neck.position.y = 0.585; torso.add(neck);
-  const head = new THREE.Group(); head.position.y = 0.61; torso.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), skin); skull.scale.set(0.92, 1.15, 1.0); skull.position.y = 0.105; head.add(skull);
-  // 五官
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 8, 6), dark); eye.scale.set(1, 0.8, 0.5); eye.position.set(s * 0.041, 0.112, 0.102); eye.userData.noShadow = true; head.add(eye);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.01, 0.012), hair); brow.position.set(s * 0.042, 0.148, 0.104); brow.userData.noShadow = true; head.add(brow);
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), skin); ear.scale.set(0.45, 1, 0.8); ear.position.set(s * 0.106, 0.1, 0.005); ear.userData.noShadow = true; head.add(ear);
-  }
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.021, 8, 6), cmat(o.skin ? shadeHex(o.skin, 0.9) : '#cfa07c', 0.8)); nose.scale.set(0.8, 1.1, 1.0); nose.position.set(0, 0.08, 0.112); nose.userData.noShadow = true; head.add(nose);
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.011, 0.01), cmat('#8c4a40', 0.8)); mouth.position.set(0, 0.036, 0.104); mouth.userData.noShadow = true; head.add(mouth);
-  // 头发（发盖 + 后脑）
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.121, 18, 12, 0, TAU, 0, Math.PI * 0.52), hair); hairCap.scale.set(0.95, 1.16, 1.04); hairCap.position.set(0, 0.112, -0.004); hairCap.rotation.x = -0.2; head.add(hairCap);
-  const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), hair); hairBack.scale.set(0.96, 0.86, 0.62); hairBack.position.set(0, 0.085, -0.05); head.add(hairBack);
-  if (o.female) {
-    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.14, 4, 12), hair); tail.scale.set(1.05, 1, 0.55); tail.position.set(0, -0.03, -0.075); head.add(tail);
-  }
-  if (o.glasses) {
-    for (const s of [-1, 1]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.006, 6, 14), dark); ring.position.set(s * 0.043, 0.112, 0.113); ring.userData.noShadow = true; head.add(ring); }
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.007, 0.008), dark); bridge.position.set(0, 0.114, 0.115); bridge.userData.noShadow = true; head.add(bridge);
-  }
-  if (o.cap) {
-    const capM = cmat(o.cap, 0.82);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 10, 0, TAU, 0, Math.PI * 0.5), capM); dome.scale.set(0.98, 0.88, 1.03); dome.position.set(0, 0.175, 0); head.add(dome);
-    const brim = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 6), capM); brim.scale.set(1.0, 0.1, 1.35); brim.position.set(0, 0.178, 0.13); head.add(brim);
-  }
-
-  root.traverse(n => { if (n.isMesh && !n.userData.noShadow) { n.castShadow = true; } });
-  root.scale.setScalar(scale);
-
-  return {
-    root, body, torso, head,
-    legL: L.leg, legR: R.leg, kneeL: L.knee, kneeR: R.knee,
-    armL: AL.arm, armR: AR.arm, elbowL: AL.elbow, elbowR: AR.elbow,
-    phase: 0, scale,
-  };
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(index);
+  geo.addGroup(0,m.t.length,0); geo.addGroup(m.t.length,m.t.length,1);
+  geo.computeVertexNormals();
+  romanModels.set(kind,geo);
+  return geo;
 }
-
-function shadeHex(hex, f) {
-  const c = new THREE.Color(hex); c.multiplyScalar(f);
-  return '#' + c.getHexString();
+function createHuman({kind,scale=1}) {
+  const m=ROMAN_MODELS[kind];
+  if (!romanFabric) romanFabric=['romanFront','romanBack'].map(key=>{
+    const map=ctex(PHOTO_IMG[key],{repeat:false});
+    return new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0x777777,roughness:1});
+  });
+  const root=new THREE.Group(), body=new THREE.Group(), torso=new THREE.Group();
+  root.name=m.name; root.scale.setScalar(scale); root.add(body); body.add(torso);
+  torso.position.y=.51;
+  const coat=new THREE.Mesh(romanShape(kind),romanFabric);
+  torso.add(coat);
+  function limb(side) {
+    const leg=new THREE.Group(),knee=new THREE.Group();
+    body.add(leg); leg.position.set(side*.152,.51,0);
+    leg.add(knee); knee.position.y=-.21;
+    plushPart(leg,m.leg,0,-.072,0,.122,.212,.132);
+    plushPart(knee,m.leg,0,-.062,0,.116,.161,.126);
+    const boot=plushPart(knee,m.shoe,side*.016,-.192,.057,.151,.112,.216);
+    boot.rotation.y=side*.11;
+    if (kind===3 || kind===4 || kind===21)
+      plushPart(knee,kind===21?0xfff3c9:0x241728,0,-.112,0,.131,.055,.14);
+    return {leg,knee};
+  }
+  const left=limb(-1),right=limb(1);
+  return {kind,root,body,torso,phase:0,scale,legL:left.leg,legR:right.leg,kneeL:left.knee,kneeR:right.knee};
 }
 
 /* ---------- 步行动画 ---------- */
@@ -120,40 +73,32 @@ function animateHuman(h, dt, speed, opts) {
   h.phase += dt * (moving ? (2.2 + speed * 1.75) : 1.5);
   const s = Math.sin(h.phase);
   const amp = clamp(speed / 3.2, 0, 1.5);
-  let lL, lR, kL, kR, aL, aR, eL, eR, lean, bob;
+  let lL, lR, kL, kR, lean, bob;
   if (opts.air) {
-    lL = -0.6; lR = 0.32; kL = 0.95; kR = 0.5; aL = -0.7; aR = -0.45; eL = -0.8; eR = -0.8; lean = 0.14; bob = 0;
+    lL = -0.6; lR = 0.32; kL = 0.95; kR = 0.5; lean = 0.14; bob = 0;
   } else if (moving) {
     lL = s * 0.72 * amp; lR = -s * 0.72 * amp;
     kL = Math.max(0, Math.sin(h.phase + 1.15)) * 1.12 * amp;
     kR = Math.max(0, Math.sin(h.phase + 1.15 + Math.PI)) * 1.12 * amp;
-    aL = -s * 0.58 * amp; aR = s * 0.58 * amp;
-    eL = -0.22 - 0.62 * amp; eR = -0.22 - 0.62 * amp;
     lean = 0.05 + 0.1 * Math.max(0, amp - 0.65);
     bob = Math.abs(Math.sin(h.phase)) * 0.05 * amp;
   } else {
     lL = 0; lR = 0; kL = 0.02; kR = 0.02;
-    aL = Math.sin(h.phase * 0.9) * 0.035; aR = -Math.sin(h.phase * 0.9) * 0.035;
-    eL = -0.16; eR = -0.16; lean = 0.015 + Math.sin(h.phase * 0.8) * 0.01; bob = Math.sin(h.phase * 1.5) * 0.008;
+    lean = .015 + Math.sin(h.phase*.8)*.01; bob = Math.sin(h.phase*1.5)*.008;
   }
   if (opts.punch) {
     const p = Math.sin(clamp(opts.punch, 0, 1) * Math.PI);
-    aR = lerp(aR, -1.58, p); eR = lerp(eR, -0.06, p); lean = lerp(lean, 0.22, p);
+    lean = lerp(lean, 0.22, p);
     h.torso.rotation.y = lerp(s * 0.07 * amp, -0.35, p);
   } else {
     h.torso.rotation.y = moving ? s * 0.075 * amp : 0;
   }
-  if (opts.jab) {
-    const p = Math.sin(clamp(opts.jab, 0, 1) * Math.PI);
-    aR = lerp(aR, -1.35, p); eR = lerp(eR, -0.5 + p * 0.45, p);
-  }
+
   h.legL.rotation.x = lL; h.legR.rotation.x = lR;
   h.kneeL.rotation.x = kL; h.kneeR.rotation.x = kR;
-  h.armL.rotation.x = aL; h.armR.rotation.x = aR;
-  h.elbowL.rotation.x = eL; h.elbowR.rotation.x = eR;
   h.torso.rotation.x = lean;
   h.body.position.y = bob;
-  h.head.rotation.y = moving ? 0 : Math.sin(h.phase * 0.4) * 0.2;
+  h.torso.rotation.z = .032*s*(moving?1:.45);
 }
 
 /* ============================================================
@@ -176,10 +121,7 @@ const player = {
 };
 
 function initPlayer() {
-  player.human = createHuman({
-    top: '#2c4c8e', tracksuit: true, bottom: '#262d3d', shoes: '#e9e7e2', skin: '#e3b48e', hair: '#15110e',
-    backpack: '#6b4a3c', scale: 1.0,
-  });
+  player.human = createHuman({kind:FUTA});
   scene.add(player.human.root);
   player.human.root.position.copy(player.pos);
   player.human.root.rotation.y = player.yaw;
@@ -285,119 +227,75 @@ function updatePlayerOnFoot(dt, input, camYaw) {
  *  NPC 行人
  * ============================================================ */
 const npcs = [];
-const NPC_NAMES = ['小明', '大壮', '二丫', '老王', '翠花', '铁柱', '晓峰', '丽丽', '强子', '桂芬', '东子', '雨婷', '大勇', '秀兰', '胖虎', '佳琪', '老李', '鹏鹏', '婷婷', '三炮', '小沈阳', '大果', '老雪'];
-const NPC_PALETTES = [
-  { top: '#2c4c8e', tracksuit: true, bottom: '#262d3d', shoes: '#e9e7e2', hair: '#15110e', skin: '#e3b48e', backpack: '#5d6b7d' },
-  { top: '#22242a', bottom: '#2a2d33', shoes: '#d9d6cf', hair: '#17120f', skin: '#e4b690', hoodie: true },
-  { top: '#6e2a24', bottom: '#25282e', shoes: '#1a1b1e', hair: '#1c1613', skin: '#e0b08a', inner: '#e6dcc8' },
-  { top: '#9b8b6e', bottom: '#3a4a63', shoes: '#5a4030', hair: '#2a1d14', skin: '#e8bd9a', female: true },
-  { top: '#3c5a4a', bottom: '#2c2f36', shoes: '#c9c6bf', hair: '#141414', skin: '#dfb08c' },
-  { top: '#3e5c86', bottom: '#23262d', shoes: '#e6e3dc', hair: '#1c1613', skin: '#e5b892', backpack: '#7a4a35' },
-  { top: '#b58a3a', bottom: '#2b2d33', shoes: '#1a1b1e', hair: '#201812', skin: '#e2b48e', cap: '#22242a' },
-  { top: '#b07c8e', bottom: '#d9d2c4', shoes: '#e6e3dc', hair: '#3a2418', skin: '#f0c8a8', female: true },
-  { top: '#55595f', bottom: '#2f3238', shoes: '#1a1b1e', hair: '#9a9a98', skin: '#dcae8c', glasses: true },
-  { top: '#dcd8cf', bottom: '#3a3e48', shoes: '#8f1b1b', hair: '#1c1613', skin: '#e6b993', hoodie: true },
-  { top: '#5d4468', bottom: '#23262d', shoes: '#e6e3dc', hair: '#1a1310', skin: '#e4b690', female: true },
-  { top: '#8a5a30', bottom: '#2c3a52', shoes: '#c9c6bf', hair: '#17120f', skin: '#dfb08c' },
-  { top: '#2c3e56', bottom: '#3b3f47', shoes: '#e6e3dc', hair: '#15110e', skin: '#e2b48e', backpack: '#3f5a44' },
-  { top: '#2c4c8e', tracksuit: true, bottom: '#262d3d', shoes: '#e9e7e2', hair: '#15110e', skin: '#e3b48e', backpack: '#6b4a3c' },
-  { top: '#8c3a30', bottom: '#2b2d33', shoes: '#d9d6cf', hair: '#1c1613', skin: '#e5b892', hoodie: true },
-  { top: '#a89a80', bottom: '#4a5a70', shoes: '#e6e3dc', hair: '#2a1d14', skin: '#f0c8a8', female: true },
-];
-
-
-// 参考街拍的粉色冬装和蝴蝶结猫咪气球。正反两面共用印花。
+// 伞的原点固定在囧囧囧伸出的手上，花朵沿椭球面的切线展开。
 function dressBalloonVisitor(h) {
-  h.root.name='气球女孩';
-  const wool=cmat('#ffb5ca'), trim=cmat('#fff1df'), scarf=cmat('#dc537b');
-  const sphere=new THREE.SphereGeometry(1,20,16);
-  function puff(parent,mat,x,y,z,w,height,d) {
-    const m=new THREE.Mesh(sphere,mat);
-    m.position.set(x,y,z); m.scale.set(w,height,d); parent.add(m);
+  const umbrella=new THREE.Group();
+  umbrella.name='花朵气球伞';
+  umbrella.position.set(.68,.59,.048);
+  h.torso.add(umbrella);
+  const radius=1.26, rise=.9, base=1.13, edge=1.4;
+  const point=(t,a)=>new THREE.Vector3(radius*Math.sin(t)*Math.cos(a),base+rise*Math.cos(t),radius*Math.sin(t)*Math.sin(a));
+  const canopy=new THREE.Mesh(new THREE.SphereGeometry(1,64,18,0,TAU,0,edge),
+    new THREE.MeshPhongMaterial({color:0xd9f4ff,transparent:true,opacity:.17,depthWrite:false,side:THREE.DoubleSide,shininess:90}));
+  canopy.position.y=base; canopy.scale.set(radius,rise,radius); umbrella.add(canopy);
+  const black=new THREE.MeshStandardMaterial({color:0x21182c,roughness:.42});
+  const white=new THREE.MeshStandardMaterial({color:0xfff6fb,roughness:.25});
+  function tube(points,r,mat,steps=12) {
+    const path=new THREE.CatmullRomCurve3(points);
+    umbrella.add(new THREE.Mesh(new THREE.TubeGeometry(path,steps,r,7,false),mat));
   }
-  for(let i=0;i<5;i++) puff(h.torso,wool,0,.46-i*.128,0,.25,.136,.176);
-  for(const arm of [h.armL,h.armR,h.elbowL,h.elbowR]) puff(arm,wool,0,-.14,0,.095,.2,.096);
-  puff(h.head,wool,0,.2,0,.146,.117,.146);
-  puff(h.head,trim,0,.177,0,.154,.046,.15);
-  puff(h.head,trim,0,.332,0,.06,.06,.06);
-  puff(h.torso,scarf,0,.564,0,.2,.078,.18);
-  puff(h.torso,scarf,-.11,.288,.17,.059,.31,.034);
-  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.19,.278,.26,24),trim);
-  skirt.position.y=-.23; h.torso.add(skirt);
-  for(const leg of [h.kneeL,h.kneeR]) puff(leg,trim,0,-.365,0,.093,.066,.102);
-  const bunch=new THREE.Group(); bunch.name='粉色气球束'; h.torso.add(bunch);
-  const grip=new THREE.Vector3();
-  const canvas=makeCanvas(256,256), c=canvas.getContext('2d');
-  c.strokeStyle='#59273b'; c.lineWidth=5; c.lineJoin='round';
-  function oval(x,y,w,r,color) {
-    c.fillStyle=color; c.beginPath(); c.ellipse(x,y,w,r,0,0,TAU); c.fill(); c.stroke();
+  const axis=y=>new THREE.Vector3(0,y,0);
+  tube([axis(-.09),axis(2.08)],.017,black,2);
+  const hook=[axis(.07),axis(-.18)];
+  for(let i=1;i<=12;i++) hook.push(new THREE.Vector3(.095*(1-Math.cos(i*Math.PI/12)),-.18-.095*Math.sin(i*Math.PI/12),0));
+  tube(hook,.032,white,24);
+  for(let i=0;i<8;i++){
+    const a=i*TAU/8;
+    tube(Array.from({length:12},(_,j)=>point(edge*j/11,a)),.008,black);
+    tube([axis(1.49),point(.78,a)],.007,black,2);
   }
-  c.fillStyle='#fffaf4'; c.beginPath(); c.moveTo(39,113);
-  c.quadraticCurveTo(29,45,87,86); c.quadraticCurveTo(128,75,166,86);
-  c.quadraticCurveTo(228,45,217,118); c.bezierCurveTo(259,231,0,228,39,113);
-  c.fill(); c.stroke();
-  for(const side of [-1,1]) {
-    oval(128+side*48,145,5,8,'#502637');
-    for(let i=-1;i<=1;i++) {
-      c.beginPath(); c.moveTo(128+side*78,154+i*12); c.lineTo(128+side*111,155+i*20); c.stroke();
+  const palette=[0xff4077,0xffbb25,0x86cfff,0xff80c6,0xa975ff,0xc9ffae,0xff7044,0xffc9ae];
+  const parts=[];
+  function balloon(center,dir,length,width,color) {
+    const rotation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    parts.push([new THREE.Matrix4().compose(center,rotation,new THREE.Vector3(width,length,width)),new THREE.Color(color)]);
+  }
+  for(let i=0;i<88;i++){
+    const a=i*TAU/88;
+    balloon(point(edge,a),new THREE.Vector3(-Math.sin(a),0,Math.cos(a)),.049,.041,0xfff6fc);
+  }
+  for(const [row,count,t,size] of [[0,1,0,.27],[1,7,.407,.279],[2,12,.80,.276],[3,16,1.196,.259]]){
+    for(let i=0;i<count;i++){
+      const a=(i+row*.45)*TAU/count, center=point(t,a);
+      const u=new THREE.Vector3(-Math.sin(a),0,Math.cos(a));
+      const v=new THREE.Vector3(radius*Math.cos(t)*Math.cos(a),-rise*Math.sin(t),radius*Math.cos(t)*Math.sin(a)).normalize();
+      const normal=new THREE.Vector3().crossVectors(u,v);
+      center.addScaledVector(normal,.052);
+      const color=palette[(i*3+row*5)%palette.length];
+      for(let k=0;k<5;k++){
+        const angle=k*TAU/5+i*2.37+row;
+        const dir=u.clone().multiplyScalar(Math.cos(angle)).addScaledVector(v,Math.sin(angle));
+        balloon(center.clone().addScaledVector(dir,size*.525),dir,size*.526,size*.293,color);
+      }
+      balloon(center.clone().addScaledVector(normal,.042),normal,.047,.058,color);
     }
-    oval(182+side*20,92+side*5,19,23,'#f23971');
   }
-  oval(182,92,12,12,'#ff749c'); oval(128,157,10,6,'#ffcc48');
-
-  function foil(color) {
-    const bg=makeCanvas(256,256), b=bg.getContext('2d');
-    b.fillStyle=color; b.fillRect(0,0,256,256);
-    b.drawImage(canvas,20,10,216,216);
-    b.fillStyle='#fff8f8'; b.font='italic bold 17px Georgia'; b.textAlign='center';
-    b.fillText('Shenyang',128,202);
-    const map=ctex(bg,{repeat:false});
-    return new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.38,roughness:.22,metalness:.2});
-  }
-  const colors=['#f34587','#ff95ba','#ffe4b6'].map(foil);
-  const cords=[];
-  function balloonGeometry(heart) {
-    const geo=new THREE.SphereGeometry(1,36,24), p=geo.attributes.position, uv=geo.attributes.uv;
-    for(let i=0;i<p.count;i++) {
-      const x=p.getX(i),y=p.getY(i);
-      const u=heart?x*(.8+.38*y):x;
-      const v=heart?y*.9+.34*Math.abs(x)-.28*Math.exp(-20*x*x)*Math.max(0,y):y;
-      p.setXYZ(i,u,v,p.getZ(i)*.66);
-      uv.setXY(i,.5+u*.54,.5+v*.54);
-    }
-    geo.computeVertexNormals(); return geo;
-  }
-  const shapes=[balloonGeometry(false),balloonGeometry(true)];
-  const layout=[[-.6,1.34,0],[0,1.25,.12],[.58,1.35,0],[-.89,1.88,-.1],[-.32,1.91,.25],
-    [.32,1.91,.3],[.91,1.92,-.05],[-.57,2.48,.04],[.05,2.56,-.04],[.65,2.48,.05],
-    [-.35,1.59,-.46],[.36,1.65,-.46],[0,2.17,-.48]];
-  layout.forEach(([x,y,z],i)=>{
-    const round=i===2 || i===4 || i===9;
-    const m=new THREE.Mesh(shapes[round?0:1],colors[round?2:i%2]);
-    m.position.set(x+.24,y,z); m.rotation.z=-x*.28; m.rotation.y=x*.32;
-    m.scale.setScalar(round?.32:.395); bunch.add(m);
-    cords.push(0,0,0,x+.24,y,z);
-  });
-  const lines=new THREE.BufferGeometry();
-  lines.setAttribute('position',new THREE.Float32BufferAttribute(cords,3));
-  bunch.add(new THREE.LineSegments(lines,new THREE.LineBasicMaterial({color:0xffc5d9})));
+  const petals=new THREE.InstancedMesh(new THREE.SphereGeometry(1,14,10),
+    new THREE.MeshStandardMaterial({roughness:.31,metalness:.02,emissive:0x271729}),parts.length);
+  parts.forEach(([matrix,color],i)=>{petals.setMatrixAt(i,matrix);petals.setColorAt(i,color);});
+  umbrella.add(petals);
   return time=>{
-    h.armR.rotation.x=-.58; h.elbowR.rotation.x=-1.55;
-    h.elbowR.updateMatrix();
-    grip.set(0,-.315,0).applyMatrix4(h.elbowR.matrix);
-    h.armR.updateMatrix(); bunch.position.copy(grip.applyMatrix4(h.armR.matrix));
-    bunch.rotation.z=.065*Math.sin(time*1.46);
-    bunch.rotation.x=.048*Math.sin(time*.97)-h.torso.rotation.x;
+    umbrella.rotation.z=.19+.035*Math.sin(time*1.46);
+    umbrella.rotation.x=-.12+.035*Math.sin(time*.97)-h.torso.rotation.x;
   };
 }
 
 function spawnNPCs() {
   for (let i = 0; i < 150; i++) {
     const visitor = i === 0;
-    const pal = visitor ? {female:true,top:"#ffb5ca",bottom:"#fff4e7",shoes:"#9b593e"} : NPC_PALETTES[i % NPC_PALETTES.length];
     const child = i === 5 || i === 17;
     const scale = child ? 0.72 : rr(0.95, 1.05);
-    const human = createHuman(Object.assign({}, pal, { scale }));
+    const human = createHuman({kind:(i+1) % ROMAN_MODELS.length, scale});
     // 新增行人分散在全街和大屏商圈，避开出生点、圣诞树及街心店铺。
     let x, z;
     if (visitor) {
@@ -414,10 +312,10 @@ function spawnNPCs() {
     const npc = {
       human, pos: new THREE.Vector3(x, 0, z), yaw: rr(0, TAU), state: i % 6 === 0 ? 'idle' : 'walk',
       timer: rr(1, 5), speed: 0, walkSpeed: (child ? 0.85 : rr(1.05, 1.65)), tx: x, tz: z,
-      vel: new THREE.Vector3(), fall: 0, spinV: 0, name: NPC_NAMES[i % NPC_NAMES.length], hitCool: 0, knockedByPlayer: false,
+      vel: new THREE.Vector3(), fall: 0, spinV: 0, name: human.root.name, hitCool: 0, knockedByPlayer: false,
     };
     if (visitor) {
-      npc.name='气球女孩'; npc.yaw=3.18; npc.state='idle';
+      npc.yaw=3.18; npc.state='idle';
       npc.balloonPose=dressBalloonVisitor(human);
       npc.balloonPose(0);
     }

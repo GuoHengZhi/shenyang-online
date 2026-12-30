@@ -18,7 +18,8 @@ const shapes = Object.fromEntries([...read('src/29_ss_assets.js').matchAll(/"([\
 const models = variable(hy,'HY3D_ASSETS');
 const manifest = variable(model,'MODEL_MANIFEST');
 const packs = {};
-const giftPhotos = {gift1:fs.readFileSync(path.join(__dirname,'gift_screen','panorama.jpg'),'base64')};
+const extraPhotos = {liveFirst:fs.readFileSync(path.join(__dirname,'gift_screen','live-first.jpg'),'base64')};
+for (const key of ['romanFront','romanBack']) extraPhotos[key]=fs.readFileSync('roman/'+key+'.jpg','base64');
 fs.mkdirSync('deploy/assets',{recursive:true});
 function pack(key,data) {
   const bytes = gzipSync(JSON.stringify(data),{level:6});
@@ -35,7 +36,7 @@ function pick(table,keys) {
 }
 if (Object.keys(street).length !== Object.values(street).filter(v=>v.startsWith('data:')).length ||
     Object.keys(street).length !== read('src/21_street_photos.js').split(';base64,').length-1) throw Error('街景贴图解析不全');
-pack('center',{street,photos:{...variable(photo,'PHOTO_ASSETS'),...giftPhotos},models:pick(models,['lamp']),shapes:pick(shapes,['hengdeli','statue','van','sedan'])});
+pack('center',{street,photos:{...variable(photo,'PHOTO_ASSETS'),...extraPhotos},models:pick(models,['lamp']),shapes:pick(shapes,['hengdeli','statue','van','sedan'])});
 pack('east',{models:pick(models,['subway']),shapes:pick(shapes,['zhonghefu','hukuizhang'])});
 pack('west',{models:{},shapes:pick(shapes,['cuihua','laofengxiang','jijia'])});
 pack('palace',{models:pick(models,['palace','palacegate','dazheng']),shapes:{}});
@@ -46,13 +47,16 @@ const head = header.replace(/<style>[\s\S]*?<\/style>/,()=>'<style>\n'+read('src
     <div id="load-detail" role="status">正在读取资源清单…</div>`);
 const layout = head.includes('id="district-status"') ? head : head+'<div id="district-status" hidden></div>\n';
 function assemble(web) {
+  const movie = 'assets/yishion-live.mp4';
   const globals = web ? [
+    'window.SY_MOVIE = '+JSON.stringify(movie)+';',
     'var MODEL_MANIFEST = '+JSON.stringify(manifest)+', MODEL_ASSETS = {}, PHOTO_ASSETS = {}, HDRI_HDR_B64 = "", HY3D_ASSETS = {};',
     'window.SY_PACKS = '+JSON.stringify(packs)+';'
-  ].join('\n') : 'Object.assign(PHOTO_ASSETS,'+JSON.stringify(giftPhotos)+');';
+  ].join('\n') : 'window.SY_MOVIE = "data:video/mp4;base64,'+fs.readFileSync('deploy/'+movie,'base64')+'";\nObject.assign(PHOTO_ASSETS,'+JSON.stringify(extraPhotos)+');';
   const scripts = web ? [three,gltf,rgb,obj] : [three,gltf,model,rgb,photo,obj,hy];
   const code = files.map(file=>{
     let body = read('src/'+file);
+    if (file==='40_actors.js') body='const ROMAN_MODELS = '+read('roman/models.json')+';\n'+body;
     if (web && file==='21_street_photos.js') body='const STREET_PHOTOS = {};';
     if (web && file==='29_ss_assets.js') body='var SS_ASSETS = {};';
     return '/* ==================== '+file+' ==================== */\n'+body;

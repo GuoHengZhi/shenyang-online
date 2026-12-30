@@ -896,7 +896,9 @@ function showStartOverlay() {
 function startGame() {
   audio.init(); audio.resume();
   gameState = 'playing';
-  if (screen3D) screen3D.t = 0;
+  if (screen3D) {
+    screen3D.video.play().catch(() => {});
+  }
   ui.overlay.classList.add('hidden');
   ui.hud.classList.remove('hidden');
   showMissionStart();
@@ -907,6 +909,7 @@ function startGame() {
 function pauseGame() {
   if (gameState !== 'playing') return;
   gameState = 'paused';
+  if (screen3D) screen3D.video.pause();
   input.f = input.b = input.l = input.r = input.sprint = input.space = false;
   dragging = false;
   ui.overlay.classList.remove('hidden');
@@ -924,6 +927,7 @@ function pauseGame() {
 function resumeGame() {
   if (gameState !== 'paused') return;
   gameState = 'playing';
+  if (screen3D) screen3D.video.play().catch(() => {});
   ui.overlay.classList.add('hidden');
   ui.overlay.innerHTML = '';
 }
@@ -993,7 +997,7 @@ function simulate(dt) {
 function renderStreet(dt) {
   updateSnowfall(dt);
   updateFireworks(dt);
-  render3DScreen(dt);
+  render3DScreen();
   renderer.render(scene, camera);
 }
 
